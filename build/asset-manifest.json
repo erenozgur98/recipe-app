@@ -1,0 +1,10 @@
+{
+  "files": {
+    "main.js": "/recipe-app/static/js/main.4d19ba92.js",
+    "index.html": "/recipe-app/index.html",
+    "main.4d19ba92.js.map": "/recipe-app/static/js/main.4d19ba92.js.map"
+  },
+  "entrypoints": [
+    "static/js/main.4d19ba92.js"
+  ]
+}
