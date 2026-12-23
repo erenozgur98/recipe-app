@@ -1,1893 +1,228 @@
-export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-export type Day = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
-export type Difficulty = 'easy' | 'medium' | 'hard';
+import { GroceryItemName } from './grocery';
+import { Nutrition, nutritionByNumber } from './nutrition';
 
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'side';
+export const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'soup', 'side'];
+
+export type MealGroup =
+  | 'Easy Soups'
+  | 'Protein Dinners'
+  | 'Sweet Potato Dinners'
+  | 'Breakfast'
+  | 'Lunch'
+  | 'Sides';
+export const MEAL_GROUPS: MealGroup[] = [
+  'Easy Soups',
+  'Protein Dinners',
+  'Sweet Potato Dinners',
+  'Breakfast',
+  'Lunch',
+  'Sides',
+];
+
+export type Day = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
+export const DAYS: Day[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+// Ingredient names must match the grocery list. Water is allowed but is not a grocery item.
+export type IngredientName = GroceryItemName | 'water';
+
+// Any field left out means the reel didn't give it.
 export interface Ingredient {
-  name: string;
-  amount: string;
-  unit: string;
-  category: IngredientCategory;
+  name: IngredientName;
+  amount?: string;
+  unit?: string;
+  note?: string;
 }
 
-export type IngredientCategory =
-  | 'Meat & Seafood'
-  | 'Produce (Veg)'
-  | 'Produce (Fruit)'
-  | 'Grains & GF Staples'
-  | 'Canned & Dried'
-  | 'Plant Proteins & Seeds'
-  | 'Condiments & Oils'
-  | 'Spices & Pantry'
-  | 'Dairy Alternatives'
-  | 'Eggs';
-
-export interface Meal {
-  id: string;
+interface Recipe {
+  number: number;
   name: string;
-  description: string;
+  group: MealGroup;
   mealType: MealType;
-  day: Day | null;
-  tags: string[];
+  servings?: string;
+  cookTime?: string;
   ingredients: Ingredient[];
   steps: string[];
-  protein: number;
-  cookTime: number;
-  difficulty: Difficulty;
-  image: string;
-  isBonus?: boolean;
+  notes?: string[];
+  links: string[];
 }
 
-// Placeholder image for when we can't find a good match
-const PLACEHOLDER_IMAGE = 'https://images.pexels.com/photos/1640774/pexels-photo-1640774.jpeg?auto=compress&cs=tinysrgb&w=400';
-
-export const DAYS: Day[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-
-export const meals: Meal[] = [
-  // ===========================
-  // BREAKFAST OPTIONS
-  // ===========================
-  {
-    id: 'breakfast-chia-pudding',
-    name: 'Overnight Chia Pudding',
-    description: 'Creamy coconut milk chia pudding topped with fresh berries and a drizzle of maple syrup. A protein-packed, no-cook breakfast that you prep the night before.',
-    mealType: 'breakfast',
-    day: 'Monday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min', 'meal-prep'],
-    ingredients: [
-      { name: 'Chia seeds', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Coconut milk', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Maple syrup', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Vanilla extract', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Fresh berries', amount: '1/2', unit: 'cup', category: 'Produce (Fruit)' },
-      { name: 'Sliced almonds', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-    ],
-    steps: [
-      'In a mason jar or bowl, combine chia seeds, coconut milk, maple syrup, and vanilla extract.',
-      'Stir well to prevent clumping, then cover and refrigerate overnight (at least 6 hours).',
-      'In the morning, stir the pudding and add more coconut milk if desired for consistency.',
-      'Top with fresh berries and sliced almonds before serving.',
-    ],
-    protein: 12,
-    cookTime: 10,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/4551832/pexels-photo-4551832.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-tofu-scramble',
-    name: 'Tofu Scramble GF Wrap',
-    description: 'Savory crumbled tofu seasoned with turmeric and nutritional yeast, wrapped in a gluten-free tortilla with sautéed vegetables.',
-    mealType: 'breakfast',
-    day: 'Tuesday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Firm tofu', amount: '8', unit: 'oz', category: 'Plant Proteins & Seeds' },
-      { name: 'GF tortilla', amount: '1', unit: 'large', category: 'Grains & GF Staples' },
-      { name: 'Bell pepper', amount: '1/2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Spinach', amount: '1', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Nutritional yeast', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Turmeric', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Olive oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Onion', amount: '1/4', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '1', unit: 'clove', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Press tofu to remove excess water, then crumble into small pieces.',
-      'Heat olive oil in a skillet over medium heat. Sauté diced onion and bell pepper for 3 minutes.',
-      'Add crumbled tofu, turmeric, nutritional yeast, salt, and pepper. Cook for 5-7 minutes.',
-      'Add spinach and garlic, cook until spinach wilts.',
-      'Warm the GF tortilla and fill with tofu scramble. Roll up and serve.',
-    ],
-    protein: 22,
-    cookTime: 20,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/5639530/pexels-photo-5639530.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-smoothie',
-    name: 'Hemp Seed Berry Smoothie',
-    description: 'Thick and creamy smoothie packed with hemp seeds, mixed berries, banana, and coconut milk for a refreshing protein-rich breakfast.',
-    mealType: 'breakfast',
-    day: 'Wednesday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Hemp seeds', amount: '3', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Mixed berries', amount: '1', unit: 'cup', category: 'Produce (Fruit)' },
-      { name: 'Banana', amount: '1', unit: 'medium', category: 'Produce (Fruit)' },
-      { name: 'Coconut milk', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Spinach', amount: '1', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Maple syrup', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Add coconut milk and spinach to a blender, blend until smooth.',
-      'Add frozen mixed berries, banana, hemp seeds, and maple syrup.',
-      'Blend on high until completely smooth and creamy.',
-      'Pour into a glass and enjoy immediately.',
-    ],
-    protein: 15,
-    cookTime: 5,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/775032/pexels-photo-775032.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-quinoa-bowl',
-    name: 'Quinoa Breakfast Bowl',
-    description: 'Warm quinoa bowl topped with sliced banana, berries, coconut flakes, and a drizzle of almond butter and honey.',
-    mealType: 'breakfast',
-    day: 'Thursday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Quinoa', amount: '1/2', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Coconut milk', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Banana', amount: '1', unit: 'medium', category: 'Produce (Fruit)' },
-      { name: 'Blueberries', amount: '1/4', unit: 'cup', category: 'Produce (Fruit)' },
-      { name: 'Coconut flakes', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Almond butter', amount: '1', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Honey', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Cinnamon', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Rinse quinoa and combine with coconut milk and cinnamon in a small pot.',
-      'Bring to a boil, then reduce heat and simmer for 15 minutes until liquid is absorbed.',
-      'Fluff quinoa with a fork and transfer to a bowl.',
-      'Top with sliced banana, blueberries, and coconut flakes.',
-      'Drizzle with almond butter and honey before serving.',
-    ],
-    protein: 14,
-    cookTime: 20,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1640773/pexels-photo-1640773.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-crepes',
-    name: 'Chickpea Flour Savory Crepes',
-    description: 'Thin, crispy crepes made from chickpea flour filled with sautéed mushrooms, spinach, and fresh herbs.',
-    mealType: 'breakfast',
-    day: 'Friday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Chickpea flour', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Water', amount: '1', unit: 'cup', category: 'Spices & Pantry' },
-      { name: 'Mushrooms', amount: '8', unit: 'oz', category: 'Produce (Veg)' },
-      { name: 'Spinach', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Garlic', amount: '2', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Fresh chives', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Nutritional yeast', amount: '1', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-    ],
-    steps: [
-      'Whisk chickpea flour, water, 1 tbsp olive oil, and salt until smooth. Rest 10 minutes.',
-      'Sauté sliced mushrooms in olive oil until golden. Add garlic and spinach, cook until wilted.',
-      'Heat a non-stick pan over medium heat. Lightly oil the pan.',
-      'Pour 1/4 cup batter, swirl to coat the pan thinly. Cook 2-3 minutes until edges lift.',
-      'Flip and cook 1 minute more. Repeat with remaining batter.',
-      'Fill crepes with mushroom-spinach mixture, sprinkle with nutritional yeast and chives.',
-    ],
-    protein: 18,
-    cookTime: 30,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/4518648/pexels-photo-4518648.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-granola',
-    name: 'Pumpkin Spice Granola with Coconut Yogurt',
-    description: 'Crunchy homemade pumpkin spice granola served over creamy coconut yogurt with fresh fruit.',
-    mealType: 'breakfast',
-    day: 'Saturday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'meal-prep'],
-    ingredients: [
-      { name: 'GF rolled oats', amount: '2', unit: 'cups', category: 'Grains & GF Staples' },
-      { name: 'Pumpkin seeds', amount: '1/2', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Coconut oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Maple syrup', amount: '1/4', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Pumpkin pie spice', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Coconut yogurt', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Banana', amount: '1', unit: 'medium', category: 'Produce (Fruit)' },
-      { name: 'Dried cranberries', amount: '1/4', unit: 'cup', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Preheat oven to 325°F. Line a baking sheet with parchment paper.',
-      'Combine oats, pumpkin seeds, melted coconut oil, maple syrup, and pumpkin pie spice.',
-      'Spread mixture evenly on the baking sheet.',
-      'Bake for 25-30 minutes, stirring halfway, until golden brown. Let cool completely.',
-      'Serve granola over coconut yogurt, topped with sliced banana and dried cranberries.',
-    ],
-    protein: 12,
-    cookTime: 40,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1640770/pexels-photo-1640770.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-avocado-toast',
-    name: 'Avocado Edamame GF Toast',
-    description: 'Crispy gluten-free toast topped with smashed avocado, shelled edamame, everything bagel seasoning, and a squeeze of lime.',
-    mealType: 'breakfast',
-    day: 'Sunday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'GF bread', amount: '2', unit: 'slices', category: 'Grains & GF Staples' },
-      { name: 'Avocado', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Edamame', amount: '1/2', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Everything bagel seasoning', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Lime', amount: '1/2', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Red pepper flakes', amount: '1/4', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Olive oil', amount: '1', unit: 'tsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Toast GF bread until golden and crispy.',
-      'Steam or microwave shelled edamame until tender.',
-      'Mash avocado with lime juice, salt, and pepper.',
-      'Spread mashed avocado on toast.',
-      'Top with edamame, everything bagel seasoning, and red pepper flakes.',
-      'Drizzle with olive oil and serve.',
-    ],
-    protein: 15,
-    cookTime: 10,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1351238/pexels-photo-1351238.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  // Additional Breakfast Options
-  {
-    id: 'breakfast-acai-bowl',
-    name: 'Açaí Bowl with Granola',
-    description: 'Thick and creamy açaí smoothie bowl topped with fresh fruit, granola, and coconut flakes for a tropical breakfast treat.',
-    mealType: 'breakfast',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Frozen açaí packs', amount: '2', unit: 'packs', category: 'Produce (Fruit)' },
-      { name: 'Banana', amount: '1', unit: 'frozen', category: 'Produce (Fruit)' },
-      { name: 'Coconut milk', amount: '1/2', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'GF granola', amount: '1/4', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Fresh strawberries', amount: '1/2', unit: 'cup', category: 'Produce (Fruit)' },
-      { name: 'Coconut flakes', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Honey', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Blend frozen açaí packs with frozen banana and coconut milk until thick and smooth.',
-      'Pour into a bowl - it should be thick like soft-serve ice cream.',
-      'Top with sliced strawberries, granola, and coconut flakes.',
-      'Drizzle with honey and serve immediately.',
-    ],
-    protein: 8,
-    cookTime: 10,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1099680/pexels-photo-1099680.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-sweet-potato-hash',
-    name: 'Sweet Potato Breakfast Hash',
-    description: 'Crispy cubed sweet potatoes with peppers, onions, and seasoned ground turkey for a hearty, filling breakfast.',
-    mealType: 'breakfast',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Sweet potato', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Ground turkey', amount: '8', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Bell pepper', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Onion', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Garlic powder', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Fresh parsley', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Dice sweet potatoes into 1/2 inch cubes. Dice onion and bell pepper.',
-      'Heat olive oil in a large skillet over medium-high heat.',
-      'Add sweet potatoes and cook for 10-12 minutes, stirring occasionally, until crispy.',
-      'Add onion and bell pepper, cook 5 more minutes.',
-      'Push vegetables to the side, add ground turkey. Cook until browned.',
-      'Season with paprika, garlic powder, salt, and pepper. Mix everything together.',
-      'Garnish with fresh parsley and serve.',
-    ],
-    protein: 32,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/5836649/pexels-photo-5836649.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-banana-pancakes',
-    name: 'Banana Oat Pancakes',
-    description: 'Fluffy gluten-free pancakes made with oats and mashed banana, served with fresh berries and maple syrup.',
-    mealType: 'breakfast',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'under-30-min'],
-    ingredients: [
-      { name: 'GF rolled oats', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Banana', amount: '2', unit: 'ripe', category: 'Produce (Fruit)' },
-      { name: 'Coconut milk', amount: '1/2', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Baking powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Coconut oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh berries', amount: '1', unit: 'cup', category: 'Produce (Fruit)' },
-      { name: 'Maple syrup', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Blend oats in a blender until flour-like consistency.',
-      'Add mashed bananas, coconut milk, baking powder, and vanilla. Blend until smooth.',
-      'Heat a non-stick pan over medium heat with a little coconut oil.',
-      'Pour 1/4 cup batter per pancake. Cook 2-3 minutes until bubbles form.',
-      'Flip and cook 2 more minutes until golden.',
-      'Serve topped with fresh berries and maple syrup.',
-    ],
-    protein: 8,
-    cookTime: 20,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/376464/pexels-photo-376464.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-
-  // ===========================
-  // LUNCH OPTIONS
-  // ===========================
-  {
-    id: 'lunch-chicken-quinoa',
-    name: 'Grilled Chicken Quinoa Bowl',
-    description: 'Herb-marinated grilled chicken breast served over fluffy quinoa with roasted vegetables, avocado, and a tangy lemon tahini dressing.',
-    mealType: 'lunch',
-    day: 'Monday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Chicken breast', amount: '6', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Quinoa', amount: '1/2', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Zucchini', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Bell pepper', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Avocado', amount: '1/2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Tahini', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Lemon juice', amount: '2', unit: 'tbsp', category: 'Produce (Fruit)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Garlic', amount: '2', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Dried oregano', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Cook quinoa according to package directions and set aside.',
-      'Marinate chicken breast with olive oil, minced garlic, oregano, salt, and pepper for 15 minutes.',
-      'Grill chicken over medium-high heat for 6-7 minutes per side until cooked through. Let rest 5 minutes, then slice.',
-      'Dice zucchini and bell pepper, toss with olive oil, and roast at 400°F for 15 minutes.',
-      'Whisk tahini with lemon juice, a splash of water, and salt to make dressing.',
-      'Assemble bowl with quinoa, sliced chicken, roasted vegetables, and avocado. Drizzle with tahini dressing.',
-    ],
-    protein: 45,
-    cookTime: 40,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-burrito-bowl',
-    name: 'Black Bean Brown Rice Burrito Bowl',
-    description: 'Hearty burrito bowl with seasoned black beans, brown rice, fresh pico de gallo, guacamole, and crispy lettuce.',
-    mealType: 'lunch',
-    day: 'Tuesday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Black beans', amount: '1', unit: 'can', category: 'Canned & Dried' },
-      { name: 'Brown rice', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Avocado', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Tomato', amount: '1', unit: 'large', category: 'Produce (Veg)' },
-      { name: 'Red onion', amount: '1/4', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Jalapeño', amount: '1', unit: 'small', category: 'Produce (Veg)' },
-      { name: 'Lime', amount: '1', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Cilantro', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Romaine lettuce', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Cumin', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Chili powder', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Cook brown rice according to package directions.',
-      'Drain and rinse black beans. Heat in a pan with cumin, chili powder, salt, and a splash of water.',
-      'Make pico de gallo by combining diced tomato, red onion, jalapeño, cilantro, lime juice, and salt.',
-      'Mash avocado with lime juice and salt to make guacamole.',
-      'Assemble bowl with rice, beans, shredded lettuce, pico de gallo, and guacamole.',
-    ],
-    protein: 18,
-    cookTime: 35,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/461198/pexels-photo-461198.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-lentil-soup',
-    name: 'Red Lentil Soup with GF Bread',
-    description: 'Warm and comforting red lentil soup spiced with cumin and turmeric, served with a slice of toasted gluten-free bread.',
-    mealType: 'lunch',
-    day: 'Wednesday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Red lentils', amount: '1', unit: 'cup', category: 'Canned & Dried' },
-      { name: 'Vegetable broth', amount: '4', unit: 'cups', category: 'Canned & Dried' },
-      { name: 'Carrots', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Celery', amount: '2', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Onion', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Cumin', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Turmeric', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'GF bread', amount: '2', unit: 'slices', category: 'Grains & GF Staples' },
-      { name: 'Lemon juice', amount: '2', unit: 'tbsp', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Heat olive oil in a large pot. Sauté diced onion, carrots, and celery for 5 minutes.',
-      'Add minced garlic, cumin, and turmeric. Cook for 1 minute until fragrant.',
-      'Add rinsed red lentils and vegetable broth. Bring to a boil.',
-      'Reduce heat and simmer for 20-25 minutes until lentils are tender.',
-      'Use an immersion blender to partially blend for a creamy texture (leave some chunks).',
-      'Stir in lemon juice and season with salt and pepper. Serve with toasted GF bread.',
-    ],
-    protein: 22,
-    cookTime: 35,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/539451/pexels-photo-539451.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-tuna-salad',
-    name: 'Tuna Chickpea Salad over Greens',
-    description: 'Protein-packed salad with flaked tuna, chickpeas, cherry tomatoes, cucumber, and red onion over mixed greens with lemon vinaigrette.',
-    mealType: 'lunch',
-    day: 'Thursday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Canned tuna', amount: '1', unit: 'can', category: 'Canned & Dried' },
-      { name: 'Chickpeas', amount: '1', unit: 'can', category: 'Canned & Dried' },
-      { name: 'Mixed greens', amount: '3', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Cherry tomatoes', amount: '1', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Cucumber', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Red onion', amount: '1/4', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Lemon juice', amount: '2', unit: 'tbsp', category: 'Produce (Fruit)' },
-      { name: 'Dijon mustard', amount: '1', unit: 'tsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Drain and rinse chickpeas. Drain tuna.',
-      'Halve cherry tomatoes, dice cucumber, and thinly slice red onion.',
-      'Make vinaigrette by whisking olive oil, lemon juice, Dijon mustard, salt, and pepper.',
-      'Arrange mixed greens on a plate.',
-      'Top with chickpeas, tuna, tomatoes, cucumber, and red onion.',
-      'Drizzle with lemon vinaigrette and serve.',
-    ],
-    protein: 35,
-    cookTime: 15,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2097090/pexels-photo-2097090.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-lentil-edamame',
-    name: 'Leftover Lentil Soup with Edamame',
-    description: 'Hearty leftover red lentil soup topped with steamed edamame for extra protein and a squeeze of fresh lemon.',
-    mealType: 'lunch',
-    day: 'Friday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Red lentil soup (leftover)', amount: '2', unit: 'cups', category: 'Canned & Dried' },
-      { name: 'Edamame', amount: '1', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Lemon', amount: '1/2', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Fresh parsley', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Reheat leftover lentil soup in a pot over medium heat.',
-      'Steam or boil shelled edamame for 3-4 minutes until tender.',
-      'Ladle soup into a bowl and top with edamame.',
-      'Drizzle with olive oil and squeeze fresh lemon juice over top.',
-      'Garnish with fresh parsley and serve.',
-    ],
-    protein: 28,
-    cookTime: 15,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1731535/pexels-photo-1731535.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-lettuce-wraps',
-    name: 'Turkey Lettuce Wraps with Tempeh Bacon',
-    description: 'Light and fresh lettuce wraps filled with seasoned ground turkey, crispy tempeh bacon bits, and crunchy vegetables.',
-    mealType: 'lunch',
-    day: 'Saturday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Ground turkey', amount: '8', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Tempeh', amount: '4', unit: 'oz', category: 'Plant Proteins & Seeds' },
-      { name: 'Butter lettuce', amount: '1', unit: 'head', category: 'Produce (Veg)' },
-      { name: 'Water chestnuts', amount: '1', unit: 'can', category: 'Canned & Dried' },
-      { name: 'Coconut aminos', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Sesame oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Rice vinegar', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Garlic', amount: '2', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Green onions', amount: '3', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Smoked paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Crumble tempeh and toss with 1 tbsp coconut aminos and smoked paprika.',
-      'Cook tempeh in sesame oil until crispy, about 5-7 minutes. Set aside.',
-      'In the same pan, cook ground turkey until browned.',
-      'Add diced water chestnuts, garlic, remaining coconut aminos, and rice vinegar.',
-      'Separate lettuce leaves and fill with turkey mixture.',
-      'Top with crispy tempeh bacon and sliced green onions.',
-    ],
-    protein: 38,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1640772/pexels-photo-1640772.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-salmon-nicoise',
-    name: 'Grilled Salmon Niçoise Salad',
-    description: 'Classic French-inspired salad with grilled salmon, green beans, olives, cherry tomatoes, and potatoes with Dijon vinaigrette.',
-    mealType: 'lunch',
-    day: 'Sunday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Salmon fillet', amount: '6', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Green beans', amount: '1', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Baby potatoes', amount: '1/2', unit: 'lb', category: 'Produce (Veg)' },
-      { name: 'Cherry tomatoes', amount: '1', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Kalamata olives', amount: '1/4', unit: 'cup', category: 'Canned & Dried' },
-      { name: 'Mixed greens', amount: '3', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Dijon mustard', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Red wine vinegar', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh dill', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Boil baby potatoes until tender, about 15 minutes. Halve when cool.',
-      'Blanch green beans in boiling water for 3 minutes, then ice bath to stop cooking.',
-      'Season salmon with salt and pepper. Grill over medium-high heat for 4 minutes per side.',
-      'Make vinaigrette by whisking olive oil, Dijon mustard, red wine vinegar, and salt.',
-      'Arrange mixed greens on a platter. Top with potatoes, green beans, tomatoes, and olives.',
-      'Place grilled salmon on top. Drizzle with vinaigrette and garnish with fresh dill.',
-    ],
-    protein: 40,
-    cookTime: 35,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/1516415/pexels-photo-1516415.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  // Additional Lunch Options
-  {
-    id: 'lunch-thai-chicken-salad',
-    name: 'Thai Chicken Salad',
-    description: 'Crunchy cabbage salad with grilled chicken, mango, and a spicy peanut-free dressing made with sunflower butter.',
-    mealType: 'lunch',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Chicken breast', amount: '6', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Napa cabbage', amount: '3', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Mango', amount: '1', unit: 'medium', category: 'Produce (Fruit)' },
-      { name: 'Carrots', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Sunflower butter', amount: '3', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Coconut aminos', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Lime juice', amount: '2', unit: 'tbsp', category: 'Produce (Fruit)' },
-      { name: 'Fresh cilantro', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Season chicken with salt and pepper. Grill 6-7 minutes per side until cooked.',
-      'Shred napa cabbage and julienne carrots.',
-      'Dice mango into cubes.',
-      'Make dressing by whisking sunflower butter, coconut aminos, lime juice, and a splash of water.',
-      'Slice grilled chicken and combine with vegetables and mango.',
-      'Drizzle with dressing and top with fresh cilantro.',
-    ],
-    protein: 42,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2116094/pexels-photo-2116094.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-stuffed-peppers',
-    name: 'Mediterranean Stuffed Peppers',
-    description: 'Colorful bell peppers stuffed with seasoned ground turkey, quinoa, sun-dried tomatoes, and fresh herbs.',
-    mealType: 'lunch',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Bell peppers', amount: '4', unit: 'large', category: 'Produce (Veg)' },
-      { name: 'Ground turkey', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Quinoa', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Sun-dried tomatoes', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Kalamata olives', amount: '1/4', unit: 'cup', category: 'Canned & Dried' },
-      { name: 'Fresh basil', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Cook quinoa according to package directions. Preheat oven to 375°F.',
-      'Cut tops off peppers and remove seeds.',
-      'Brown ground turkey with garlic in olive oil.',
-      'Chop sun-dried tomatoes and olives. Mix with turkey and cooked quinoa.',
-      'Season with salt, pepper, and chopped basil.',
-      'Stuff peppers with mixture and bake 30-35 minutes until peppers are tender.',
-    ],
-    protein: 35,
-    cookTime: 50,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/5737240/pexels-photo-5737240.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-sushi-bowl',
-    name: 'Deconstructed Sushi Bowl',
-    description: 'All the flavors of sushi in a bowl - seasoned rice, fresh salmon, avocado, cucumber, and nori with a ginger-tamari drizzle.',
-    mealType: 'lunch',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Sushi-grade salmon', amount: '6', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Short-grain rice', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Avocado', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Cucumber', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Nori sheets', amount: '2', unit: 'sheets', category: 'Plant Proteins & Seeds' },
-      { name: 'Coconut aminos', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Rice vinegar', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh ginger', amount: '1', unit: 'tsp', category: 'Produce (Veg)' },
-      { name: 'Sesame seeds', amount: '1', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-    ],
-    steps: [
-      'Cook rice according to package directions. Season with rice vinegar and a pinch of salt.',
-      'Dice salmon into cubes.',
-      'Slice avocado and cucumber.',
-      'Cut nori into thin strips.',
-      'Mix coconut aminos with grated ginger for dressing.',
-      'Arrange rice in bowl, top with salmon, avocado, cucumber, and nori.',
-      'Drizzle with dressing and sprinkle with sesame seeds.',
-    ],
-    protein: 38,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/357756/pexels-photo-357756.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-
-  // ===========================
-  // DINNER OPTIONS
-  // ===========================
-  {
-    id: 'dinner-salmon',
-    name: 'Pan-Seared Salmon with Sweet Potato & Asparagus',
-    description: 'Crispy-skinned salmon fillet served alongside roasted sweet potato wedges and tender asparagus spears, finished with a squeeze of lemon.',
-    mealType: 'dinner',
-    day: 'Monday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Salmon fillet', amount: '6', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Sweet potato', amount: '1', unit: 'large', category: 'Produce (Veg)' },
-      { name: 'Asparagus', amount: '1', unit: 'bunch', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Lemon', amount: '1', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Garlic powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Fresh dill', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Preheat oven to 425°F. Cut sweet potato into wedges, toss with olive oil, garlic powder, and paprika.',
-      'Spread sweet potato on a baking sheet and roast for 25 minutes.',
-      'Trim asparagus, toss with olive oil and salt, add to the pan for the last 12 minutes of roasting.',
-      'Pat salmon dry and season with salt and pepper. Heat olive oil in a skillet over medium-high heat.',
-      'Place salmon skin-side down and cook 4 minutes. Flip and cook 3 more minutes until cooked through.',
-      'Serve salmon over sweet potato and asparagus, garnished with fresh dill and lemon wedges.',
-    ],
-    protein: 42,
-    cookTime: 35,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/3763847/pexels-photo-3763847.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-turkey-stirfry',
-    name: 'Turkey Veggie Stir-Fry with Rice Noodles',
-    description: 'Lean ground turkey stir-fried with colorful vegetables in a savory ginger-garlic sauce, served over gluten-free rice noodles.',
-    mealType: 'dinner',
-    day: 'Tuesday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Ground turkey', amount: '8', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Rice noodles', amount: '4', unit: 'oz', category: 'Grains & GF Staples' },
-      { name: 'Broccoli florets', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Carrots', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Snow peas', amount: '1', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Coconut aminos', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Sesame oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh ginger', amount: '1', unit: 'inch', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Green onions', amount: '3', unit: 'stalks', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Cook rice noodles according to package directions. Drain and set aside.',
-      'Heat sesame oil in a wok or large skillet over high heat.',
-      'Add ground turkey and cook, breaking apart, until browned (5 minutes).',
-      'Add minced ginger and garlic, cook 30 seconds until fragrant.',
-      'Add broccoli, sliced carrots, and snow peas. Stir-fry for 4-5 minutes until crisp-tender.',
-      'Add coconut aminos and toss everything together. Serve over rice noodles, topped with sliced green onions.',
-    ],
-    protein: 38,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2347311/pexels-photo-2347311.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-chicken-thighs',
-    name: 'Sheet Pan Chicken Thighs with Root Vegetables',
-    description: 'Juicy bone-in chicken thighs roasted with a medley of root vegetables including carrots, parsnips, and potatoes with fresh herbs.',
-    mealType: 'dinner',
-    day: 'Wednesday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Chicken thighs', amount: '4', unit: 'pieces', category: 'Meat & Seafood' },
-      { name: 'Carrots', amount: '3', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Parsnips', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Red potatoes', amount: '1', unit: 'lb', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh rosemary', amount: '2', unit: 'sprigs', category: 'Produce (Veg)' },
-      { name: 'Fresh thyme', amount: '4', unit: 'sprigs', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '4', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Preheat oven to 425°F. Line a large sheet pan with parchment paper.',
-      'Cut carrots, parsnips, and potatoes into 1-inch pieces. Toss with olive oil, salt, and pepper.',
-      'Spread vegetables on the sheet pan. Nestle whole garlic cloves and herb sprigs among them.',
-      'Pat chicken thighs dry. Season generously with paprika, salt, and pepper.',
-      'Place chicken thighs skin-side up on top of vegetables.',
-      'Roast for 40-45 minutes until chicken reaches 165°F and vegetables are golden and tender.',
-    ],
-    protein: 35,
-    cookTime: 50,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2673353/pexels-photo-2673353.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-shrimp-tacos',
-    name: 'Shrimp Tacos with GF Corn Tortillas',
-    description: 'Sizzling garlic-lime shrimp served in warm corn tortillas with fresh cabbage slaw, avocado crema, and cilantro.',
-    mealType: 'dinner',
-    day: 'Thursday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Shrimp', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'GF corn tortillas', amount: '8', unit: 'small', category: 'Grains & GF Staples' },
-      { name: 'Purple cabbage', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Avocado', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Lime', amount: '2', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Cilantro', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Chili powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Coconut cream', amount: '2', unit: 'tbsp', category: 'Dairy Alternatives' },
-    ],
-    steps: [
-      'Season shrimp with chili powder, salt, and pepper.',
-      'Make avocado crema by blending avocado, coconut cream, lime juice, and salt.',
-      'Shred purple cabbage and toss with lime juice and salt for slaw.',
-      'Heat olive oil in a skillet. Sauté minced garlic for 30 seconds.',
-      'Add shrimp and cook 2-3 minutes per side until pink and cooked through.',
-      'Warm corn tortillas. Fill with shrimp, cabbage slaw, avocado crema, and fresh cilantro.',
-    ],
-    protein: 32,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2092507/pexels-photo-2092507.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-beef-broccoli',
-    name: 'Beef and Broccoli with Jasmine Rice',
-    description: 'Tender sliced beef stir-fried with broccoli in a savory ginger-garlic sauce, served over fluffy jasmine rice.',
-    mealType: 'dinner',
-    day: 'Friday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Flank steak', amount: '8', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Broccoli florets', amount: '3', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Jasmine rice', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Coconut aminos', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh ginger', amount: '1', unit: 'inch', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Sesame oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Arrowroot starch', amount: '1', unit: 'tbsp', category: 'Spices & Pantry' },
-      { name: 'Beef broth', amount: '1/2', unit: 'cup', category: 'Canned & Dried' },
-    ],
-    steps: [
-      'Cook jasmine rice according to package directions.',
-      'Slice flank steak thinly against the grain. Toss with 1 tbsp coconut aminos.',
-      'Mix remaining coconut aminos, beef broth, and arrowroot starch for sauce.',
-      'Heat sesame oil in a wok over high heat. Sear beef for 2 minutes, remove and set aside.',
-      'Add broccoli to the wok with a splash of water. Cover and steam 3 minutes.',
-      'Return beef to wok, add ginger, garlic, and sauce. Stir until thickened. Serve over rice.',
-    ],
-    protein: 40,
-    cookTime: 30,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/5718071/pexels-photo-5718071.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-coconut-curry',
-    name: 'White Fish Coconut Curry with Jasmine Rice',
-    description: 'Flaky white fish simmered in a fragrant Thai-inspired coconut curry with vegetables, served over jasmine rice.',
-    mealType: 'dinner',
-    day: 'Saturday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'White fish (cod or tilapia)', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Coconut milk', amount: '1', unit: 'can', category: 'Dairy Alternatives' },
-      { name: 'Thai red curry paste', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Jasmine rice', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Bell pepper', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Zucchini', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Fresh basil', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Fish sauce', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Lime', amount: '1', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Coconut oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Cook jasmine rice according to package directions.',
-      'Cut fish into 2-inch pieces. Season with salt and pepper.',
-      'Heat coconut oil in a large pan. Sauté curry paste for 1 minute.',
-      'Add coconut milk and fish sauce, bring to a simmer.',
-      'Add sliced bell pepper and zucchini. Cook 5 minutes.',
-      'Nestle fish pieces into the curry. Cover and simmer 8-10 minutes until fish is cooked through.',
-      'Finish with lime juice and fresh basil. Serve over jasmine rice.',
-    ],
-    protein: 35,
-    cookTime: 35,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/699953/pexels-photo-699953.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-pulled-chicken',
-    name: 'Pulled Chicken GF Buns with Cabbage Slaw',
-    description: 'Tender slow-cooked pulled chicken seasoned with BBQ spices, served on gluten-free buns with tangy cabbage slaw.',
-    mealType: 'dinner',
-    day: 'Sunday',
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Chicken breast', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'GF hamburger buns', amount: '4', unit: 'buns', category: 'Grains & GF Staples' },
-      { name: 'Green cabbage', amount: '3', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Apple cider vinegar', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'BBQ sauce (GF)', amount: '1/2', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Smoked paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Garlic powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Onion powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Chicken broth', amount: '1/2', unit: 'cup', category: 'Canned & Dried' },
-      { name: 'Carrots', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Season chicken with smoked paprika, garlic powder, onion powder, salt, and pepper.',
-      'Place chicken in a pot with chicken broth. Cover and simmer for 25-30 minutes until cooked.',
-      'Shred chicken with two forks and mix with BBQ sauce.',
-      'Make slaw by combining shredded cabbage and carrots with apple cider vinegar, olive oil, salt, and pepper.',
-      'Toast GF buns lightly.',
-      'Pile pulled chicken on buns and top with cabbage slaw. Serve immediately.',
-    ],
-    protein: 42,
-    cookTime: 45,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/1633578/pexels-photo-1633578.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  // Additional Dinner Options
-  {
-    id: 'dinner-lamb-chops',
-    name: 'Herb-Crusted Lamb Chops',
-    description: 'Tender lamb chops coated in fresh rosemary and thyme, pan-seared to perfection, served with roasted vegetables.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Lamb chops', amount: '4', unit: 'pieces', category: 'Meat & Seafood' },
-      { name: 'Fresh rosemary', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Fresh thyme', amount: '1', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '4', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Brussels sprouts', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Sweet potato', amount: '1', unit: 'large', category: 'Produce (Veg)' },
-      { name: 'Lemon', amount: '1', unit: 'whole', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Preheat oven to 400°F.',
-      'Finely chop rosemary, thyme, and garlic. Mix with 1 tbsp olive oil.',
-      'Pat lamb chops dry and rub herb mixture on both sides.',
-      'Halve Brussels sprouts and cube sweet potato. Toss with olive oil.',
-      'Roast vegetables for 25 minutes.',
-      'Heat remaining oil in a skillet over high heat. Sear lamb chops 3 minutes per side for medium-rare.',
-      'Let lamb rest 5 minutes. Serve with vegetables and lemon wedges.',
-    ],
-    protein: 45,
-    cookTime: 40,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/3997609/pexels-photo-3997609.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-meatballs',
-    name: 'Turkey Meatballs with Zucchini Noodles',
-    description: 'Juicy Italian-seasoned turkey meatballs served over spiralized zucchini noodles with marinara sauce.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'low-carb'],
-    ingredients: [
-      { name: 'Ground turkey', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Zucchini', amount: '3', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Marinara sauce (GF)', amount: '2', unit: 'cups', category: 'Canned & Dried' },
-      { name: 'Almond flour', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Italian seasoning', amount: '1', unit: 'tbsp', category: 'Spices & Pantry' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh basil', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Preheat oven to 400°F. Line a baking sheet with parchment paper.',
-      'Mix ground turkey with almond flour, Italian seasoning, minced garlic, salt, and pepper.',
-      'Roll mixture into 1.5-inch meatballs and place on baking sheet.',
-      'Bake for 20-25 minutes until cooked through.',
-      'Spiralize zucchini into noodles.',
-      'Heat marinara sauce in a pan. Add cooked meatballs.',
-      'Sauté zucchini noodles in olive oil for 2 minutes.',
-      'Serve meatballs and sauce over zucchini noodles, topped with fresh basil.',
-    ],
-    protein: 38,
-    cookTime: 35,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/6419747/pexels-photo-6419747.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-teriyaki-salmon',
-    name: 'Teriyaki Salmon with Bok Choy',
-    description: 'Glazed salmon with homemade teriyaki sauce, served with sautéed baby bok choy and steamed rice.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Salmon fillet', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Coconut aminos', amount: '1/4', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Honey', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh ginger', amount: '1', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '2', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Baby bok choy', amount: '4', unit: 'heads', category: 'Produce (Veg)' },
-      { name: 'Jasmine rice', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Sesame oil', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Sesame seeds', amount: '1', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-    ],
-    steps: [
-      'Cook jasmine rice according to package directions.',
-      'Mix coconut aminos, honey, grated ginger, and minced garlic for teriyaki sauce.',
-      'Cut salmon into portions. Brush with half the teriyaki sauce.',
-      'Heat sesame oil in a pan over medium-high heat. Cook salmon 4 minutes per side.',
-      'Halve bok choy lengthwise. Sauté in the same pan for 3 minutes.',
-      'Drizzle remaining sauce over salmon and bok choy.',
-      'Serve over rice, garnished with sesame seeds.',
-    ],
-    protein: 42,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/3655916/pexels-photo-3655916.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-pork-tenderloin',
-    name: 'Herb-Roasted Pork Tenderloin',
-    description: 'Juicy pork tenderloin rubbed with herbs and roasted to perfection, served with roasted Brussels sprouts and apple slices.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein'],
-    ingredients: [
-      { name: 'Pork tenderloin', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Brussels sprouts', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Apple', amount: '1', unit: 'large', category: 'Produce (Fruit)' },
-      { name: 'Fresh rosemary', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Fresh thyme', amount: '1', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Dijon mustard', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Preheat oven to 400°F.',
-      'Mix chopped rosemary, thyme, garlic, olive oil, and Dijon mustard.',
-      'Rub mixture all over pork tenderloin.',
-      'Halve Brussels sprouts and slice apple into wedges.',
-      'Place pork on a sheet pan surrounded by Brussels sprouts and apple.',
-      'Roast 25-30 minutes until pork reaches 145°F internal temperature.',
-      'Let rest 5 minutes before slicing.',
-    ],
-    protein: 40,
-    cookTime: 35,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/236887/pexels-photo-236887.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-
-  // ===========================
-  // SNACK OPTIONS
-  // ===========================
-  {
-    id: 'snack-energy-balls',
-    name: 'No-Bake Energy Balls',
-    description: 'Protein-packed energy balls made with oats, almond butter, maple syrup, and dark chocolate chips.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'meal-prep'],
-    ingredients: [
-      { name: 'GF rolled oats', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Almond butter', amount: '1/2', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Maple syrup', amount: '1/4', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Hemp seeds', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Dark chocolate chips (DF)', amount: '1/4', unit: 'cup', category: 'Spices & Pantry' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Mix all ingredients together in a large bowl until well combined.',
-      'Refrigerate mixture for 30 minutes to firm up.',
-      'Roll into 12-14 balls using your hands.',
-      'Store in an airtight container in the refrigerator for up to 1 week.',
-    ],
-    protein: 8,
-    cookTime: 15,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1111316/pexels-photo-1111316.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-hummus-veggies',
-    name: 'Homemade Hummus with Veggie Sticks',
-    description: 'Creamy homemade hummus served with fresh carrot, celery, and cucumber sticks for dipping.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Chickpeas', amount: '1', unit: 'can', category: 'Canned & Dried' },
-      { name: 'Tahini', amount: '3', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Lemon juice', amount: '2', unit: 'tbsp', category: 'Produce (Fruit)' },
-      { name: 'Garlic', amount: '1', unit: 'clove', category: 'Produce (Veg)' },
-      { name: 'Olive oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Carrots', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Celery', amount: '3', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Cucumber', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Drain and rinse chickpeas, reserving some liquid.',
-      'Add chickpeas, tahini, lemon juice, garlic, olive oil, and salt to a food processor.',
-      'Blend until smooth, adding reserved liquid for desired consistency.',
-      'Cut carrots, celery, and cucumber into sticks.',
-      'Serve hummus with veggie sticks for dipping.',
-    ],
-    protein: 12,
-    cookTime: 15,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1618898/pexels-photo-1618898.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-trail-mix',
-    name: 'DIY Trail Mix',
-    description: 'Custom trail mix with mixed nuts, seeds, coconut flakes, and dark chocolate for the perfect afternoon pick-me-up.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'meal-prep'],
-    ingredients: [
-      { name: 'Almonds', amount: '1/2', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Cashews', amount: '1/2', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Pumpkin seeds', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Sunflower seeds', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Coconut flakes', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Dark chocolate chips (DF)', amount: '1/4', unit: 'cup', category: 'Spices & Pantry' },
-      { name: 'Dried cranberries', amount: '1/4', unit: 'cup', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Combine all ingredients in a large bowl.',
-      'Mix well to distribute evenly.',
-      'Divide into individual portion containers or bags.',
-      'Store in an airtight container at room temperature for up to 2 weeks.',
-    ],
-    protein: 10,
-    cookTime: 5,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1295572/pexels-photo-1295572.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-stuffed-dates',
-    name: 'Almond Butter Stuffed Dates',
-    description: 'Medjool dates stuffed with creamy almond butter and topped with a sprinkle of sea salt.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'under-30-min'],
-    ingredients: [
-      { name: 'Medjool dates', amount: '8', unit: 'pieces', category: 'Produce (Fruit)' },
-      { name: 'Almond butter', amount: '4', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Sea salt', amount: '1/4', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Cinnamon', amount: '1/4', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Slice dates lengthwise and remove pits.',
-      'Fill each date with about 1/2 tbsp almond butter.',
-      'Sprinkle with sea salt and cinnamon.',
-      'Serve immediately or refrigerate for a firmer texture.',
-    ],
-    protein: 6,
-    cookTime: 10,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/4087613/pexels-photo-4087613.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-coconut-bites',
-    name: 'Coconut Macaroon Bites',
-    description: 'Chewy coconut macaroons made without eggs, sweetened with maple syrup and dipped in dark chocolate.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'meal-prep'],
-    ingredients: [
-      { name: 'Shredded coconut', amount: '2', unit: 'cups', category: 'Plant Proteins & Seeds' },
-      { name: 'Coconut cream', amount: '1/2', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Maple syrup', amount: '1/4', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Dark chocolate (DF)', amount: '4', unit: 'oz', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Preheat oven to 325°F. Line a baking sheet with parchment paper.',
-      'Mix shredded coconut, coconut cream, maple syrup, and vanilla.',
-      'Scoop tablespoon-sized mounds onto the baking sheet.',
-      'Bake for 15-18 minutes until edges are golden brown.',
-      'Let cool completely. Melt chocolate and dip bottoms of macaroons.',
-      'Place on parchment paper to set.',
-    ],
-    protein: 4,
-    cookTime: 30,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/3026801/pexels-photo-3026801.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-guacamole',
-    name: 'Fresh Guacamole with Plantain Chips',
-    description: 'Chunky homemade guacamole with fresh lime and cilantro, served with crispy baked plantain chips.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'under-30-min'],
-    ingredients: [
-      { name: 'Avocado', amount: '2', unit: 'ripe', category: 'Produce (Veg)' },
-      { name: 'Lime', amount: '1', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Red onion', amount: '1/4', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Tomato', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Cilantro', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Plantain chips', amount: '4', unit: 'oz', category: 'Grains & GF Staples' },
-      { name: 'Jalapeño', amount: '1', unit: 'small', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Halve avocados and remove pits. Scoop flesh into a bowl.',
-      'Mash with a fork, leaving some chunks for texture.',
-      'Finely dice red onion, tomato, and jalapeño.',
-      'Add to avocado along with lime juice, chopped cilantro, and salt.',
-      'Mix gently to combine.',
-      'Serve immediately with plantain chips.',
-    ],
-    protein: 4,
-    cookTime: 10,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1656668/pexels-photo-1656668.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-apple-butter',
-    name: 'Apple Slices with Sunflower Butter',
-    description: 'Crisp apple slices paired with creamy sunflower butter and a drizzle of honey.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'under-30-min'],
-    ingredients: [
-      { name: 'Apple', amount: '1', unit: 'large', category: 'Produce (Fruit)' },
-      { name: 'Sunflower butter', amount: '2', unit: 'tbsp', category: 'Plant Proteins & Seeds' },
-      { name: 'Honey', amount: '1', unit: 'tsp', category: 'Condiments & Oils' },
-      { name: 'Cinnamon', amount: '1/4', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Wash and slice apple into wedges, removing core.',
-      'Arrange slices on a plate.',
-      'Serve with sunflower butter for dipping.',
-      'Drizzle with honey and sprinkle with cinnamon.',
-    ],
-    protein: 6,
-    cookTime: 5,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1510392/pexels-photo-1510392.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-edamame',
-    name: 'Seasoned Edamame',
-    description: 'Steamed edamame pods tossed with sesame oil, garlic, and a sprinkle of sea salt.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Edamame (in pods)', amount: '2', unit: 'cups', category: 'Plant Proteins & Seeds' },
-      { name: 'Sesame oil', amount: '1', unit: 'tsp', category: 'Condiments & Oils' },
-      { name: 'Garlic powder', amount: '1/4', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Sea salt', amount: '1/2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Red pepper flakes', amount: '1/4', unit: 'tsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Steam edamame pods for 5-6 minutes until tender.',
-      'Drain and transfer to a bowl.',
-      'Toss with sesame oil while still warm.',
-      'Sprinkle with garlic powder, sea salt, and red pepper flakes.',
-      'Serve warm or at room temperature.',
-    ],
-    protein: 17,
-    cookTime: 10,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/3622479/pexels-photo-3622479.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-
-  // ===========================
-  // BONUS RECIPES
-  // ===========================
-  {
-    id: 'bonus-chicken-nuggets',
-    name: 'GF/DF Crispy Chicken Nuggets',
-    description: 'Perfectly crispy oven-baked chicken nuggets using a chickpea flour and rice flour coating with coconut milk dredge. Kid-friendly and allergen-free!',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'kid-friendly'],
-    ingredients: [
-      { name: 'Chicken breast', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Chickpea flour', amount: '1/2', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Rice flour', amount: '1/2', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Coconut milk', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Garlic powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Onion powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Italian seasoning', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Olive oil spray', amount: '1', unit: 'can', category: 'Condiments & Oils' },
-    ],
-    steps: [
-      'Preheat oven to 425°F. Line a baking sheet with parchment paper.',
-      'Cut chicken breast into 1-inch nugget-sized pieces.',
-      'Pour coconut milk into a shallow bowl.',
-      'In another bowl, mix chickpea flour, rice flour, garlic powder, onion powder, paprika, Italian seasoning, and salt.',
-      'Dip each chicken piece in coconut milk, then coat thoroughly in the flour mixture.',
-      'Place nuggets on the prepared baking sheet, leaving space between each.',
-      'Spray tops generously with olive oil spray.',
-      'Bake for 12 minutes, flip, spray again, and bake another 10-12 minutes until golden and cooked through.',
-      'Serve with your favorite dipping sauce.',
-    ],
-    protein: 35,
-    cookTime: 30,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/6210876/pexels-photo-6210876.jpeg?auto=compress&cs=tinysrgb&w=400',
-    isBonus: true,
-  },
-  {
-    id: 'bonus-zucchini-lasagna',
-    name: 'Zucchini Lasagna',
-    description: 'Layers of thinly sliced zucchini replace traditional noodles in this meat-filled, dairy-free lasagna.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'low-carb'],
-    ingredients: [
-      { name: 'Zucchini', amount: '4', unit: 'large', category: 'Produce (Veg)' },
-      { name: 'Ground beef', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Marinara sauce (GF)', amount: '3', unit: 'cups', category: 'Canned & Dried' },
-      { name: 'Cashew cream', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Nutritional yeast', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Italian seasoning', amount: '1', unit: 'tbsp', category: 'Spices & Pantry' },
-      { name: 'Garlic', amount: '4', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Fresh basil', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Slice zucchini lengthwise into 1/4-inch thick strips. Salt and let drain 30 minutes.',
-      'Brown ground beef with garlic and Italian seasoning. Stir in marinara.',
-      'Mix cashew cream with nutritional yeast for "ricotta" layer.',
-      'Pat zucchini dry. Preheat oven to 375°F.',
-      'Layer in a 9x13 pan: sauce, zucchini, cashew mixture. Repeat twice.',
-      'Top with remaining sauce.',
-      'Bake covered for 45 minutes, then uncovered for 15 minutes.',
-      'Let rest 10 minutes before serving. Garnish with fresh basil.',
-    ],
-    protein: 38,
-    cookTime: 90,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/5949885/pexels-photo-5949885.jpeg?auto=compress&cs=tinysrgb&w=400',
-    isBonus: true,
-  },
-  {
-    id: 'bonus-cauliflower-fried-rice',
-    name: 'Cauliflower Fried Rice',
-    description: 'A low-carb twist on classic fried rice using riced cauliflower, vegetables, and your choice of protein.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'egg-free', 'high-protein', 'low-carb', 'under-30-min'],
-    ingredients: [
-      { name: 'Cauliflower', amount: '1', unit: 'large head', category: 'Produce (Veg)' },
-      { name: 'Chicken breast', amount: '8', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Carrots', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Green peas', amount: '1/2', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Green onions', amount: '4', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Coconut aminos', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Sesame oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh ginger', amount: '1', unit: 'tbsp', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Rice the cauliflower in a food processor until it resembles rice grains.',
-      'Dice chicken into small pieces. Season with salt and pepper.',
-      'Heat sesame oil in a large wok over high heat.',
-      'Cook chicken until browned, about 5 minutes. Remove and set aside.',
-      'Add diced carrots and cook 3 minutes. Add ginger and garlic.',
-      'Add cauliflower rice and stir-fry 5-6 minutes until slightly softened.',
-      'Return chicken to wok. Add peas, coconut aminos, and green onions.',
-      'Toss everything together and serve hot.',
-    ],
-    protein: 35,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/723198/pexels-photo-723198.jpeg?auto=compress&cs=tinysrgb&w=400',
-    isBonus: true,
-  },
-
-  // ===========================
-  // RECIPES WITH EGGS (as ingredient, not egg-heavy)
-  // ===========================
-  {
-    id: 'breakfast-fluffy-pancakes',
-    name: 'Fluffy GF Pancakes',
-    description: 'Light and fluffy gluten-free pancakes made with a blend of GF flours and eggs for the perfect weekend breakfast.',
-    mealType: 'breakfast',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'kid-friendly'],
-    ingredients: [
-      { name: 'GF all-purpose flour', amount: '1.5', unit: 'cups', category: 'Grains & GF Staples' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'Coconut milk', amount: '1', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Maple syrup', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Baking powder (GF)', amount: '2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Coconut oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh berries', amount: '1', unit: 'cup', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'In a large bowl, whisk together GF flour, baking powder, and a pinch of salt.',
-      'In another bowl, beat eggs, then add coconut milk, maple syrup, and vanilla.',
-      'Pour wet ingredients into dry and stir until just combined (some lumps are fine).',
-      'Heat a griddle or pan over medium heat. Brush with coconut oil.',
-      'Pour 1/4 cup batter per pancake. Cook until bubbles form on surface, about 2-3 minutes.',
-      'Flip and cook another 1-2 minutes until golden.',
-      'Serve stacked with fresh berries and extra maple syrup.',
-    ],
-    protein: 14,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/376464/pexels-photo-376464.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-belgian-waffles',
-    name: 'Crispy Belgian Waffles',
-    description: 'Golden, crispy on the outside and fluffy inside Belgian-style waffles made with GF flour and topped with fresh fruit.',
-    mealType: 'breakfast',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'kid-friendly'],
-    ingredients: [
-      { name: 'GF all-purpose flour', amount: '2', unit: 'cups', category: 'Grains & GF Staples' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'Coconut milk', amount: '1.5', unit: 'cups', category: 'Dairy Alternatives' },
-      { name: 'Coconut oil (melted)', amount: '1/3', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Baking powder (GF)', amount: '1', unit: 'tbsp', category: 'Spices & Pantry' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Coconut sugar', amount: '2', unit: 'tbsp', category: 'Spices & Pantry' },
-      { name: 'Sliced strawberries', amount: '1', unit: 'cup', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Preheat waffle iron according to manufacturer instructions.',
-      'Whisk together GF flour, baking powder, coconut sugar, and salt in a large bowl.',
-      'Separate eggs. Add yolks to dry ingredients along with coconut milk, melted coconut oil, and vanilla.',
-      'Beat egg whites until stiff peaks form. Gently fold into batter.',
-      'Pour batter onto hot waffle iron and cook until golden and crispy, about 4-5 minutes.',
-      'Serve immediately topped with fresh strawberries and maple syrup.',
-    ],
-    protein: 12,
-    cookTime: 20,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/5591864/pexels-photo-5591864.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'breakfast-french-toast',
-    name: 'Classic GF French Toast',
-    description: 'Thick slices of GF bread soaked in a cinnamon-vanilla egg mixture and pan-fried to golden perfection.',
-    mealType: 'breakfast',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'kid-friendly'],
-    ingredients: [
-      { name: 'GF bread', amount: '4', unit: 'thick slices', category: 'Grains & GF Staples' },
-      { name: 'Eggs', amount: '3', unit: 'large', category: 'Eggs' },
-      { name: 'Coconut milk', amount: '1/2', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Cinnamon', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Coconut oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Maple syrup', amount: '4', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Banana', amount: '1', unit: 'sliced', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'In a shallow dish, whisk together eggs, coconut milk, vanilla, and cinnamon.',
-      'Heat coconut oil in a large skillet over medium heat.',
-      'Dip each bread slice in egg mixture, letting it soak for 20 seconds per side.',
-      'Place soaked bread in hot skillet and cook until golden, about 3-4 minutes per side.',
-      'Serve topped with sliced banana and maple syrup.',
-    ],
-    protein: 16,
-    cookTime: 20,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2113556/pexels-photo-2113556.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-turkey-meatloaf',
-    name: 'Turkey Meatloaf with Herb Glaze',
-    description: 'Tender and juicy turkey meatloaf bound with eggs and topped with a tangy tomato-herb glaze.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'high-protein', 'kid-friendly'],
-    ingredients: [
-      { name: 'Ground turkey', amount: '2', unit: 'lbs', category: 'Meat & Seafood' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'GF breadcrumbs', amount: '1/2', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Onion', amount: '1', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-      { name: 'Tomato paste', amount: '3', unit: 'tbsp', category: 'Canned & Dried' },
-      { name: 'Coconut aminos', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Fresh parsley', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Italian seasoning', amount: '1', unit: 'tbsp', category: 'Spices & Pantry' },
-    ],
-    steps: [
-      'Preheat oven to 375°F. Line a baking sheet with parchment.',
-      'Finely dice onion and mince garlic. Chop parsley.',
-      'In a large bowl, combine turkey, eggs, breadcrumbs, onion, garlic, parsley, and Italian seasoning.',
-      'Mix until just combined. Form into a loaf shape on prepared baking sheet.',
-      'Mix tomato paste with coconut aminos and 1 tbsp water for the glaze.',
-      'Spread half the glaze over the meatloaf.',
-      'Bake 45 minutes. Brush with remaining glaze and bake 15 more minutes until internal temp reaches 165°F.',
-      'Rest 10 minutes before slicing.',
-    ],
-    protein: 42,
-    cookTime: 75,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/6210959/pexels-photo-6210959.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-fried-rice',
-    name: 'Chicken Fried Rice with Egg',
-    description: 'Classic fried rice with diced chicken, vegetables, and scrambled egg mixed throughout for extra protein.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Cooked rice', amount: '3', unit: 'cups', category: 'Grains & GF Staples' },
-      { name: 'Chicken breast', amount: '12', unit: 'oz', category: 'Meat & Seafood' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'Carrots', amount: '2', unit: 'medium', category: 'Produce (Veg)' },
-      { name: 'Green peas', amount: '1/2', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Green onions', amount: '4', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Coconut aminos', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Sesame oil', amount: '2', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Dice chicken into small pieces and season with salt and pepper.',
-      'Heat sesame oil in a large wok over high heat. Cook chicken until browned, about 5 minutes. Set aside.',
-      'Scramble eggs in the wok, breaking into small pieces. Set aside with chicken.',
-      'Add diced carrots to wok and cook 3 minutes. Add minced garlic.',
-      'Add cold rice (day-old works best) and stir-fry 4-5 minutes until slightly crispy.',
-      'Return chicken and eggs to wok. Add peas, coconut aminos, and sliced green onions.',
-      'Toss everything together and serve hot.',
-    ],
-    protein: 38,
-    cookTime: 25,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/723198/pexels-photo-723198.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-breaded-chicken',
-    name: 'GF Breaded Chicken Cutlets',
-    description: 'Crispy pan-fried chicken cutlets using an egg wash and GF breadcrumb coating. Juicy inside, crunchy outside.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'high-protein', 'kid-friendly'],
-    ingredients: [
-      { name: 'Chicken breast', amount: '1.5', unit: 'lbs', category: 'Meat & Seafood' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'GF breadcrumbs', amount: '1', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Rice flour', amount: '1/2', unit: 'cup', category: 'Grains & GF Staples' },
-      { name: 'Garlic powder', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Paprika', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Italian seasoning', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Olive oil', amount: '4', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Lemon', amount: '1', unit: 'whole', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Pound chicken breasts to 1/2-inch thickness between plastic wrap.',
-      'Set up breading station: rice flour in one dish, beaten eggs in another, breadcrumbs mixed with seasonings in a third.',
-      'Season chicken with salt and pepper. Dredge in flour, dip in egg, then coat in seasoned breadcrumbs.',
-      'Heat olive oil in a large skillet over medium-high heat.',
-      'Cook cutlets 4-5 minutes per side until golden brown and cooked through.',
-      'Rest on a wire rack for 2 minutes. Serve with lemon wedges.',
-    ],
-    protein: 45,
-    cookTime: 30,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/6210959/pexels-photo-6210959.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-banana-bread',
-    name: 'GF Banana Bread',
-    description: 'Moist and delicious gluten-free banana bread made with ripe bananas and eggs. Perfect for meal prep snacking.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'meal-prep', 'kid-friendly'],
-    ingredients: [
-      { name: 'Ripe bananas', amount: '3', unit: 'large', category: 'Produce (Fruit)' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'GF all-purpose flour', amount: '2', unit: 'cups', category: 'Grains & GF Staples' },
-      { name: 'Coconut sugar', amount: '1/2', unit: 'cup', category: 'Spices & Pantry' },
-      { name: 'Coconut oil (melted)', amount: '1/3', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Baking soda', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Cinnamon', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Walnuts', amount: '1/2', unit: 'cup', category: 'Plant Proteins & Seeds' },
-    ],
-    steps: [
-      'Preheat oven to 350°F. Grease a 9x5 loaf pan.',
-      'Mash bananas in a large bowl until smooth.',
-      'Beat in eggs, melted coconut oil, and vanilla.',
-      'In another bowl, whisk GF flour, coconut sugar, baking soda, cinnamon, and salt.',
-      'Fold dry ingredients into wet until just combined. Stir in walnuts.',
-      'Pour into prepared pan and bake 50-60 minutes until a toothpick comes out clean.',
-      'Cool in pan 10 minutes, then turn out onto a wire rack.',
-      'Slice and store in an airtight container for up to 5 days.',
-    ],
-    protein: 8,
-    cookTime: 70,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/830894/pexels-photo-830894.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'snack-blueberry-muffins',
-    name: 'GF Blueberry Muffins',
-    description: 'Tender gluten-free muffins bursting with fresh blueberries. A perfect grab-and-go breakfast or snack.',
-    mealType: 'snack',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'meal-prep', 'kid-friendly'],
-    ingredients: [
-      { name: 'GF all-purpose flour', amount: '2', unit: 'cups', category: 'Grains & GF Staples' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'Fresh blueberries', amount: '1', unit: 'cup', category: 'Produce (Fruit)' },
-      { name: 'Coconut milk', amount: '1/2', unit: 'cup', category: 'Dairy Alternatives' },
-      { name: 'Coconut oil (melted)', amount: '1/3', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Maple syrup', amount: '1/2', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Baking powder (GF)', amount: '2', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Vanilla extract', amount: '1', unit: 'tsp', category: 'Spices & Pantry' },
-      { name: 'Lemon zest', amount: '1', unit: 'tsp', category: 'Produce (Fruit)' },
-    ],
-    steps: [
-      'Preheat oven to 350°F. Line a muffin tin with paper liners.',
-      'Whisk together GF flour, baking powder, and salt in a large bowl.',
-      'In another bowl, beat eggs with coconut milk, melted coconut oil, maple syrup, vanilla, and lemon zest.',
-      'Pour wet ingredients into dry and stir until just combined.',
-      'Gently fold in blueberries, reserving a few for topping.',
-      'Divide batter among muffin cups. Top with reserved blueberries.',
-      'Bake 22-25 minutes until golden and a toothpick comes out clean.',
-      'Cool in pan 5 minutes, then transfer to a wire rack.',
-    ],
-    protein: 6,
-    cookTime: 35,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/2067436/pexels-photo-2067436.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'lunch-chicken-salad',
-    name: 'Classic Chicken Salad Lettuce Cups',
-    description: 'Creamy chicken salad made with egg-free mayo alternative, served in crisp butter lettuce cups.',
-    mealType: 'lunch',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'high-protein', 'low-carb'],
-    ingredients: [
-      { name: 'Chicken breast (cooked)', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Hard-boiled eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'Mayo (DF)', amount: '1/2', unit: 'cup', category: 'Condiments & Oils' },
-      { name: 'Celery', amount: '2', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Red onion', amount: '1/4', unit: 'cup', category: 'Produce (Veg)' },
-      { name: 'Dijon mustard', amount: '1', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Butter lettuce', amount: '1', unit: 'head', category: 'Produce (Veg)' },
-      { name: 'Fresh dill', amount: '2', unit: 'tbsp', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Dice cooked chicken into small cubes.',
-      'Peel and chop hard-boiled eggs.',
-      'Finely dice celery and red onion. Chop fresh dill.',
-      'In a large bowl, mix mayo with Dijon mustard.',
-      'Add chicken, eggs, celery, onion, and dill. Toss to coat.',
-      'Season with salt and pepper to taste.',
-      'Separate butter lettuce leaves and fill each with chicken salad.',
-      'Serve immediately or refrigerate filling for up to 3 days.',
-    ],
-    protein: 35,
-    cookTime: 20,
-    difficulty: 'easy',
-    image: 'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-  {
-    id: 'dinner-pad-thai',
-    name: 'GF Pad Thai',
-    description: 'Authentic-style pad thai with rice noodles, shrimp, and scrambled egg ribbons in a tangy tamarind sauce.',
-    mealType: 'dinner',
-    day: null,
-    tags: ['gluten-free', 'dairy-free', 'contains-eggs', 'high-protein', 'under-30-min'],
-    ingredients: [
-      { name: 'Rice noodles', amount: '8', unit: 'oz', category: 'Grains & GF Staples' },
-      { name: 'Shrimp (peeled)', amount: '1', unit: 'lb', category: 'Meat & Seafood' },
-      { name: 'Eggs', amount: '2', unit: 'large', category: 'Eggs' },
-      { name: 'Bean sprouts', amount: '2', unit: 'cups', category: 'Produce (Veg)' },
-      { name: 'Green onions', amount: '4', unit: 'stalks', category: 'Produce (Veg)' },
-      { name: 'Tamarind paste', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Coconut aminos', amount: '3', unit: 'tbsp', category: 'Condiments & Oils' },
-      { name: 'Lime', amount: '2', unit: 'whole', category: 'Produce (Fruit)' },
-      { name: 'Crushed peanuts', amount: '1/4', unit: 'cup', category: 'Plant Proteins & Seeds' },
-      { name: 'Garlic', amount: '3', unit: 'cloves', category: 'Produce (Veg)' },
-    ],
-    steps: [
-      'Soak rice noodles in warm water for 20-30 minutes until pliable. Drain.',
-      'Mix tamarind paste, coconut aminos, and juice of 1 lime for the sauce.',
-      'Heat oil in a wok over high heat. Cook shrimp 2 minutes per side. Set aside.',
-      'Push ingredients to side, scramble eggs in wok, breaking into ribbons.',
-      'Add minced garlic and drained noodles. Pour sauce over and toss.',
-      'Add bean sprouts and green onions. Return shrimp to wok.',
-      'Toss everything together. Serve topped with crushed peanuts and lime wedges.',
-    ],
-    protein: 32,
-    cookTime: 30,
-    difficulty: 'medium',
-    image: 'https://images.pexels.com/photos/699953/pexels-photo-699953.jpeg?auto=compress&cs=tinysrgb&w=400',
-  },
-];
-
-export const weeklyMeals = meals.filter((meal) => meal.day !== null);
-export const bonusMeals = meals.filter((meal) => meal.isBonus);
-
-export const getAllTags = (): string[] => {
-  const tagSet = new Set<string>();
-  meals.forEach((meal) => meal.tags.forEach((tag) => tagSet.add(tag)));
-  return Array.from(tagSet).sort();
-};
-
-export const getTotalWeeklyProtein = (): number => {
-  return weeklyMeals.reduce((total, meal) => total + meal.protein, 0);
-};
-
-export const getMealsByType = (mealType: MealType): Meal[] => {
-  return meals.filter((meal) => meal.mealType === mealType);
-};
-
-export const getAlternativeMeals = (mealType: MealType): Meal[] => {
-  return meals.filter((meal) => meal.mealType === mealType && meal.day === null && !meal.isBonus);
-};
-
-// Week Plan Types
-export interface WeekPlan {
+export interface Meal extends Recipe {
   id: string;
-  name: string;
-  description: string;
-  startDate?: string;
-  meals: WeekMealAssignment[];
+  nutrition?: Nutrition;
 }
 
-export interface WeekMealAssignment {
-  day: Day;
-  mealType: MealType;
-  mealId: string;
-}
+// True when the group label says the same thing as the meal type (Lunch/lunch, Sides/side).
+export const isGroupSameAsMealType = (meal: Pick<Recipe, 'group' | 'mealType'>): boolean =>
+  meal.group.toLowerCase().replace(/s$/, '') === meal.mealType;
 
-// Helper to get meal by ID
-export const getMealById = (id: string): Meal | undefined => {
-  return meals.find((meal) => meal.id === id);
-};
+const recipes: Recipe[] = [
+  // ===========================
+  // EASY SOUPS
+  // ===========================
+  {"number": 71, "name": "Roasted tomato soup with grilled cheese", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "tomatoes"}, {"name": "GF crusty bread"}, {"name": "dairy-free shredded cheese"}, {"name": "olive oil"}], "steps": ["Roast tomatoes and blend soup.", "Make gluten-free grilled dairy-free cheese sandwich.", "Serve together."], "notes": ["Seasonings as shown in the reel"], "links": ["https://www.instagram.com/reel/Df2fuo2ul37/"]},
+  {"number": 80, "name": "Chili crunch butternut squash soup", "group": "Easy Soups", "mealType": "soup", "cookTime": "roast at 425°F", "ingredients": [{"name": "butternut squash", "amount": "1", "unit": "medium", "note": "halved and seeded"}, {"name": "red onions", "amount": "1", "note": "halved"}, {"name": "red bell peppers", "amount": "1", "note": "seeded"}, {"name": "carrots", "amount": "4", "note": "peeled"}, {"name": "garlic", "amount": "2", "unit": "heads", "note": "tops cut off"}, {"name": "cherry tomatoes", "amount": "4", "unit": "cups"}, {"name": "olive oil", "amount": "3", "unit": "tbsp"}, {"name": "chili crunch", "amount": "2", "unit": "tbsp", "note": "plus more to top"}, {"name": "salt", "amount": "1", "unit": "tsp"}, {"name": "black pepper", "amount": "1", "unit": "tsp"}, {"name": "paprika", "amount": "1", "unit": "tsp"}, {"name": "dried thyme", "amount": "1", "unit": "tsp"}, {"name": "vegetable broth", "amount": "3", "unit": "cups", "note": "plus more as needed"}], "steps": ["Arrange vegetables on sheet pan.", "Drizzle oil and chili crunch; season.", "Roast until tender.", "Blend with vegetable broth."], "links": ["https://www.instagram.com/reel/DfZ7W11gC7H/"]},
+  {"number": 84, "name": "Roasted tomato and red pepper soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "tomatoes", "amount": "800", "unit": "g"}, {"name": "red bell peppers", "amount": "3", "unit": "large"}, {"name": "onions", "amount": "1", "unit": "large"}, {"name": "garlic", "amount": "1", "unit": "bulb"}, {"name": "cashews"}, {"name": "nutritional yeast"}, {"name": "almond milk"}, {"name": "harissa", "amount": "1", "unit": "heaped tbsp"}, {"name": "vegetable broth"}, {"name": "basil"}], "steps": ["Roast tomatoes, peppers, onion, garlic.", "Blend with stock, harissa, cashew cream.", "Finish with basil."], "links": ["https://www.instagram.com/reel/DgajwcWIIZq/"]},
+  {"number": 85, "name": "Cream of broccoli soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "broccoli", "amount": "1.5", "unit": "lbs"}, {"name": "leeks", "amount": "1", "unit": "large", "note": "sliced and washed"}, {"name": "potatoes", "amount": "1-2", "note": "cubed"}, {"name": "celery", "amount": "1", "unit": "stalk", "note": "chopped"}, {"name": "onions", "amount": "1", "note": "quartered"}, {"name": "garlic", "amount": "1-2", "unit": "heads", "note": "tops sliced"}, {"name": "olive oil", "amount": "3", "unit": "tbsp", "note": "divided"}, {"name": "dried thyme", "amount": "0.5", "unit": "tsp"}, {"name": "paprika", "amount": "0.5", "unit": "tsp"}, {"name": "chili flakes", "amount": "0.5", "unit": "tsp"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "vegetable broth", "amount": "3", "unit": "cups", "note": "plus more as needed"}, {"name": "coconut milk", "amount": "0.5", "unit": "cup"}, {"name": "spinach", "amount": "1", "unit": "large handful"}, {"name": "lemons", "amount": "0.5", "note": "juiced, optional"}], "steps": ["Roast vegetables on sheet pan.", "Blend with broth, coconut milk, spinach.", "Finish with lemon if using."], "links": ["https://www.instagram.com/reel/DgagDuQpEBJ/"]},
+  {"number": 86, "name": "Roasted garlic red pepper soup", "group": "Easy Soups", "mealType": "soup", "cookTime": "roast 40–50 minutes at 400°F", "ingredients": [{"name": "red bell peppers", "amount": "3", "note": "seeded"}, {"name": "tomatoes", "amount": "4", "unit": "lbs", "note": "approximate"}, {"name": "onions", "amount": "2", "note": "halved"}, {"name": "garlic", "amount": "2", "unit": "heads"}, {"name": "olive oil", "amount": "2-4", "unit": "tbsp"}, {"name": "dried basil", "amount": "0.5", "unit": "tsp"}, {"name": "dried oregano", "amount": "0.5", "unit": "tsp"}, {"name": "dried thyme", "amount": "0.5", "unit": "tsp"}, {"name": "chili flakes", "amount": "0.5", "unit": "tsp"}, {"name": "paprika", "amount": "0.5", "unit": "tsp"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "brown sugar", "amount": "1", "unit": "pinch"}, {"name": "balsamic vinegar", "amount": "1", "unit": "tbsp"}, {"name": "vegetable broth", "amount": "2-3", "unit": "cups"}], "steps": ["Arrange peppers, tomatoes, onions, garlic on sheet pan.", "Drizzle oil and seasonings.", "Roast until softened.", "Blend with balsamic vinegar and broth."], "links": ["https://www.instagram.com/reel/Df81m21AcwG/"]},
+  {"number": 87, "name": "Carrot ginger soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "carrots"}, {"name": "ginger"}, {"name": "vegetable broth"}], "steps": ["Roast vegetables.", "Blend with broth until smooth."], "notes": ["Roasted vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DfxUp2eP8mg/"]},
+  {"number": 93, "name": "Sheet pan soup with white beans", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "white beans"}, {"name": "vegetable broth"}], "steps": ["Roast vegetables.", "Blend with white beans and broth."], "notes": ["Roasted vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DdZqckJR8yY/"]},
+  {"number": 95, "name": "Roasted potato leek soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "potatoes"}, {"name": "leeks"}, {"name": "vegetable broth"}], "steps": ["Roast potatoes, leeks, vegetables.", "Blend with broth."], "notes": ["Roasted vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DfPzNXKADBe/"]},
+  {"number": 97, "name": "Roasted carrot and chickpea soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "carrots"}, {"name": "chickpeas"}, {"name": "vegetable broth"}], "steps": ["Roast carrots and chickpeas/vegetables.", "Blend with broth and spices."], "notes": ["Spices as shown in the reel"], "links": ["https://www.instagram.com/reel/DewnoMXut3C/"]},
+  {"number": 98, "name": "Roasted vegetable soup with grilled cheese", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "butternut squash"}, {"name": "carrots"}, {"name": "red bell peppers"}, {"name": "tomatoes"}, {"name": "onions"}, {"name": "garlic"}, {"name": "vegetable broth"}, {"name": "GF sourdough"}, {"name": "dairy-free shredded cheese"}], "steps": ["Roast vegetables.", "Blend into soup.", "Make gluten-free grilled dairy-free cheese for dipping."], "links": ["https://www.instagram.com/reel/DenQ_c2JGU-/"]},
+  {"number": 99, "name": "Roasted garlic sweet potato soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "sweet potatoes"}, {"name": "garlic"}, {"name": "vegetable broth"}], "steps": ["Roast sweet potatoes, garlic, vegetables.", "Blend with broth.", "Add toppings and serve."], "notes": ["Vegetables as shown in the reel", "Toppings as shown in the reel"], "links": ["https://www.instagram.com/reel/DefvJ54NMzZ/"]},
+  {"number": 100, "name": "Green Goddess soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "broccoli"}, {"name": "zucchini"}, {"name": "onions"}, {"name": "potatoes"}, {"name": "garlic"}, {"name": "peas"}, {"name": "spinach"}, {"name": "vegetable broth"}], "steps": ["Roast broccoli, zucchini, onion, potato, garlic.", "Blend with peas, spinach, broth."], "links": ["https://www.instagram.com/reel/DeVDj0vgdpn/"]},
+  {"number": 101, "name": "Roasted garlic butternut squash soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "butternut squash"}, {"name": "garlic"}, {"name": "vegetable broth"}], "steps": ["Roast squash, garlic, vegetables on sheet pan.", "Blend with broth."], "notes": ["Vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DeBTnHng8oU/"]},
+  {"number": 103, "name": "Fiber & Glow Protein Soup", "group": "Easy Soups", "mealType": "soup", "ingredients": [{"name": "broccoli"}, {"name": "dairy-free feta"}, {"name": "white beans"}, {"name": "dairy-free cottage cheese"}, {"name": "bone broth"}], "steps": ["Roast broccoli.", "Blend with dairy-free feta-style cheese, beans, dairy-free cottage-cheese alternative, bone broth."], "links": ["https://www.instagram.com/reel/DdPwmL3u_LG/"]},
+  {"number": 104, "name": "Red lentil soup concentrate", "group": "Easy Soups", "mealType": "soup", "cookTime": "rehydrate 1 minute", "ingredients": [{"name": "red lentils"}, {"name": "potatoes"}, {"name": "onions"}, {"name": "vegetable broth"}], "steps": ["Blend lentils, potatoes, onions.", "Bake into solid block.", "Freeze in cubes.", "Rehydrate cube with hot water/broth."], "notes": ["Spices as shown in the reel"], "links": ["https://www.instagram.com/reel/DblEK1WoOKh/"]},
 
-// Week Plans - 4 different weeks with varied meals
-export const weekPlans: WeekPlan[] = [
-  {
-    id: 'week-1',
-    name: 'Week 1: Classic Start',
-    description: 'A balanced introduction to clean eating with familiar favorites',
-    meals: [
-      // Monday
-      { day: 'Monday', mealType: 'breakfast', mealId: 'breakfast-chia-pudding' },
-      { day: 'Monday', mealType: 'lunch', mealId: 'lunch-chicken-quinoa' },
-      { day: 'Monday', mealType: 'dinner', mealId: 'dinner-salmon' },
-      // Tuesday
-      { day: 'Tuesday', mealType: 'breakfast', mealId: 'breakfast-tofu-scramble' },
-      { day: 'Tuesday', mealType: 'lunch', mealId: 'lunch-burrito-bowl' },
-      { day: 'Tuesday', mealType: 'dinner', mealId: 'dinner-turkey-stirfry' },
-      // Wednesday
-      { day: 'Wednesday', mealType: 'breakfast', mealId: 'breakfast-smoothie' },
-      { day: 'Wednesday', mealType: 'lunch', mealId: 'lunch-lentil-soup' },
-      { day: 'Wednesday', mealType: 'dinner', mealId: 'dinner-chicken-thighs' },
-      // Thursday
-      { day: 'Thursday', mealType: 'breakfast', mealId: 'breakfast-quinoa-bowl' },
-      { day: 'Thursday', mealType: 'lunch', mealId: 'lunch-tuna-salad' },
-      { day: 'Thursday', mealType: 'dinner', mealId: 'dinner-shrimp-tacos' },
-      // Friday
-      { day: 'Friday', mealType: 'breakfast', mealId: 'breakfast-crepes' },
-      { day: 'Friday', mealType: 'lunch', mealId: 'lunch-lentil-edamame' },
-      { day: 'Friday', mealType: 'dinner', mealId: 'dinner-beef-broccoli' },
-      // Saturday
-      { day: 'Saturday', mealType: 'breakfast', mealId: 'breakfast-granola' },
-      { day: 'Saturday', mealType: 'lunch', mealId: 'lunch-lettuce-wraps' },
-      { day: 'Saturday', mealType: 'dinner', mealId: 'dinner-coconut-curry' },
-      // Sunday
-      { day: 'Sunday', mealType: 'breakfast', mealId: 'breakfast-avocado-toast' },
-      { day: 'Sunday', mealType: 'lunch', mealId: 'lunch-salmon-nicoise' },
-      { day: 'Sunday', mealType: 'dinner', mealId: 'dinner-pulled-chicken' },
-    ],
-  },
-  {
-    id: 'week-2',
-    name: 'Week 2: Global Flavors',
-    description: 'Explore international cuisines with Thai, Mediterranean, and Japanese-inspired dishes',
-    meals: [
-      // Monday
-      { day: 'Monday', mealType: 'breakfast', mealId: 'breakfast-acai-bowl' },
-      { day: 'Monday', mealType: 'lunch', mealId: 'lunch-thai-chicken-salad' },
-      { day: 'Monday', mealType: 'dinner', mealId: 'dinner-teriyaki-salmon' },
-      // Tuesday
-      { day: 'Tuesday', mealType: 'breakfast', mealId: 'breakfast-smoothie' },
-      { day: 'Tuesday', mealType: 'lunch', mealId: 'lunch-sushi-bowl' },
-      { day: 'Tuesday', mealType: 'dinner', mealId: 'dinner-coconut-curry' },
-      // Wednesday
-      { day: 'Wednesday', mealType: 'breakfast', mealId: 'breakfast-quinoa-bowl' },
-      { day: 'Wednesday', mealType: 'lunch', mealId: 'lunch-stuffed-peppers' },
-      { day: 'Wednesday', mealType: 'dinner', mealId: 'dinner-lamb-chops' },
-      // Thursday
-      { day: 'Thursday', mealType: 'breakfast', mealId: 'breakfast-chia-pudding' },
-      { day: 'Thursday', mealType: 'lunch', mealId: 'lunch-chicken-quinoa' },
-      { day: 'Thursday', mealType: 'dinner', mealId: 'dinner-shrimp-tacos' },
-      // Friday
-      { day: 'Friday', mealType: 'breakfast', mealId: 'breakfast-banana-pancakes' },
-      { day: 'Friday', mealType: 'lunch', mealId: 'lunch-burrito-bowl' },
-      { day: 'Friday', mealType: 'dinner', mealId: 'dinner-meatballs' },
-      // Saturday
-      { day: 'Saturday', mealType: 'breakfast', mealId: 'breakfast-sweet-potato-hash' },
-      { day: 'Saturday', mealType: 'lunch', mealId: 'lunch-salmon-nicoise' },
-      { day: 'Saturday', mealType: 'dinner', mealId: 'dinner-pork-tenderloin' },
-      // Sunday
-      { day: 'Sunday', mealType: 'breakfast', mealId: 'breakfast-granola' },
-      { day: 'Sunday', mealType: 'lunch', mealId: 'lunch-lentil-soup' },
-      { day: 'Sunday', mealType: 'dinner', mealId: 'dinner-pulled-chicken' },
-    ],
-  },
-  {
-    id: 'week-3',
-    name: 'Week 3: High Protein Focus',
-    description: 'Maximize your protein intake with lean meats and plant-based powerhouses',
-    meals: [
-      // Monday
-      { day: 'Monday', mealType: 'breakfast', mealId: 'breakfast-sweet-potato-hash' },
-      { day: 'Monday', mealType: 'lunch', mealId: 'lunch-tuna-salad' },
-      { day: 'Monday', mealType: 'dinner', mealId: 'dinner-lamb-chops' },
-      // Tuesday
-      { day: 'Tuesday', mealType: 'breakfast', mealId: 'breakfast-tofu-scramble' },
-      { day: 'Tuesday', mealType: 'lunch', mealId: 'lunch-chicken-quinoa' },
-      { day: 'Tuesday', mealType: 'dinner', mealId: 'dinner-salmon' },
-      // Wednesday
-      { day: 'Wednesday', mealType: 'breakfast', mealId: 'breakfast-quinoa-bowl' },
-      { day: 'Wednesday', mealType: 'lunch', mealId: 'lunch-thai-chicken-salad' },
-      { day: 'Wednesday', mealType: 'dinner', mealId: 'dinner-beef-broccoli' },
-      // Thursday
-      { day: 'Thursday', mealType: 'breakfast', mealId: 'breakfast-crepes' },
-      { day: 'Thursday', mealType: 'lunch', mealId: 'lunch-lettuce-wraps' },
-      { day: 'Thursday', mealType: 'dinner', mealId: 'dinner-teriyaki-salmon' },
-      // Friday
-      { day: 'Friday', mealType: 'breakfast', mealId: 'breakfast-acai-bowl' },
-      { day: 'Friday', mealType: 'lunch', mealId: 'lunch-stuffed-peppers' },
-      { day: 'Friday', mealType: 'dinner', mealId: 'dinner-chicken-thighs' },
-      // Saturday
-      { day: 'Saturday', mealType: 'breakfast', mealId: 'breakfast-chia-pudding' },
-      { day: 'Saturday', mealType: 'lunch', mealId: 'lunch-sushi-bowl' },
-      { day: 'Saturday', mealType: 'dinner', mealId: 'dinner-pork-tenderloin' },
-      // Sunday
-      { day: 'Sunday', mealType: 'breakfast', mealId: 'breakfast-avocado-toast' },
-      { day: 'Sunday', mealType: 'lunch', mealId: 'lunch-salmon-nicoise' },
-      { day: 'Sunday', mealType: 'dinner', mealId: 'dinner-meatballs' },
-    ],
-  },
-  {
-    id: 'week-4',
-    name: 'Week 4: Quick & Easy',
-    description: 'All meals ready in 30 minutes or less - perfect for busy schedules',
-    meals: [
-      // Monday
-      { day: 'Monday', mealType: 'breakfast', mealId: 'breakfast-smoothie' },
-      { day: 'Monday', mealType: 'lunch', mealId: 'lunch-tuna-salad' },
-      { day: 'Monday', mealType: 'dinner', mealId: 'dinner-turkey-stirfry' },
-      // Tuesday
-      { day: 'Tuesday', mealType: 'breakfast', mealId: 'breakfast-avocado-toast' },
-      { day: 'Tuesday', mealType: 'lunch', mealId: 'lunch-lentil-edamame' },
-      { day: 'Tuesday', mealType: 'dinner', mealId: 'dinner-shrimp-tacos' },
-      // Wednesday
-      { day: 'Wednesday', mealType: 'breakfast', mealId: 'breakfast-banana-pancakes' },
-      { day: 'Wednesday', mealType: 'lunch', mealId: 'lunch-sushi-bowl' },
-      { day: 'Wednesday', mealType: 'dinner', mealId: 'dinner-teriyaki-salmon' },
-      // Thursday
-      { day: 'Thursday', mealType: 'breakfast', mealId: 'breakfast-chia-pudding' },
-      { day: 'Thursday', mealType: 'lunch', mealId: 'lunch-lettuce-wraps' },
-      { day: 'Thursday', mealType: 'dinner', mealId: 'dinner-beef-broccoli' },
-      // Friday
-      { day: 'Friday', mealType: 'breakfast', mealId: 'breakfast-acai-bowl' },
-      { day: 'Friday', mealType: 'lunch', mealId: 'lunch-thai-chicken-salad' },
-      { day: 'Friday', mealType: 'dinner', mealId: 'dinner-turkey-stirfry' },
-      // Saturday
-      { day: 'Saturday', mealType: 'breakfast', mealId: 'breakfast-quinoa-bowl' },
-      { day: 'Saturday', mealType: 'lunch', mealId: 'lunch-burrito-bowl' },
-      { day: 'Saturday', mealType: 'dinner', mealId: 'bonus-cauliflower-fried-rice' },
-      // Sunday
-      { day: 'Sunday', mealType: 'breakfast', mealId: 'breakfast-tofu-scramble' },
-      { day: 'Sunday', mealType: 'lunch', mealId: 'lunch-chicken-quinoa' },
-      { day: 'Sunday', mealType: 'dinner', mealId: 'bonus-chicken-nuggets' },
-    ],
-  },
-  {
-    id: 'week-5',
-    name: 'Week 5: Classic Comfort',
-    description: 'Nostalgic favorites with pancakes, waffles, meatloaf, and other homestyle dishes',
-    meals: [
-      // Monday
-      { day: 'Monday', mealType: 'breakfast', mealId: 'breakfast-fluffy-pancakes' },
-      { day: 'Monday', mealType: 'lunch', mealId: 'lunch-chicken-salad' },
-      { day: 'Monday', mealType: 'dinner', mealId: 'dinner-turkey-meatloaf' },
-      // Tuesday
-      { day: 'Tuesday', mealType: 'breakfast', mealId: 'breakfast-belgian-waffles' },
-      { day: 'Tuesday', mealType: 'lunch', mealId: 'lunch-burrito-bowl' },
-      { day: 'Tuesday', mealType: 'dinner', mealId: 'dinner-breaded-chicken' },
-      // Wednesday
-      { day: 'Wednesday', mealType: 'breakfast', mealId: 'breakfast-french-toast' },
-      { day: 'Wednesday', mealType: 'lunch', mealId: 'lunch-lentil-soup' },
-      { day: 'Wednesday', mealType: 'dinner', mealId: 'dinner-fried-rice' },
-      // Thursday
-      { day: 'Thursday', mealType: 'breakfast', mealId: 'breakfast-quinoa-bowl' },
-      { day: 'Thursday', mealType: 'lunch', mealId: 'lunch-thai-chicken-salad' },
-      { day: 'Thursday', mealType: 'dinner', mealId: 'dinner-pad-thai' },
-      // Friday
-      { day: 'Friday', mealType: 'breakfast', mealId: 'breakfast-fluffy-pancakes' },
-      { day: 'Friday', mealType: 'lunch', mealId: 'lunch-tuna-salad' },
-      { day: 'Friday', mealType: 'dinner', mealId: 'dinner-salmon' },
-      // Saturday
-      { day: 'Saturday', mealType: 'breakfast', mealId: 'breakfast-belgian-waffles' },
-      { day: 'Saturday', mealType: 'lunch', mealId: 'lunch-sushi-bowl' },
-      { day: 'Saturday', mealType: 'dinner', mealId: 'dinner-pulled-chicken' },
-      // Sunday
-      { day: 'Sunday', mealType: 'breakfast', mealId: 'breakfast-french-toast' },
-      { day: 'Sunday', mealType: 'lunch', mealId: 'lunch-chicken-quinoa' },
-      { day: 'Sunday', mealType: 'dinner', mealId: 'dinner-turkey-meatloaf' },
-    ],
-  },
+  // ===========================
+  // PROTEIN DINNERS
+  // ===========================
+  {"number": 18, "name": "Nohutlu Tavuklu Pilav", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "white rice"}, {"name": "chickpeas"}, {"name": "dairy-free Greek-style yogurt"}, {"name": "black pepper"}], "steps": ["Serve with dairy-free yogurt and black pepper."], "links": ["https://www.instagram.com/reel/DeK-0syOq8s/"]},
+  {"number": 19, "name": "Lemon garlic parmesan chicken sheet pan", "group": "Protein Dinners", "mealType": "dinner", "servings": "6 meals", "cookTime": "20 minutes, then 20 minutes at 425°F", "ingredients": [{"name": "chicken thighs", "amount": "32", "unit": "oz"}, {"name": "baby potatoes", "amount": "24", "unit": "oz", "note": "quartered"}, {"name": "Brussels sprouts", "amount": "8", "unit": "oz", "note": "halved"}, {"name": "broccoli", "amount": "8", "unit": "oz"}, {"name": "red onions", "amount": "1", "note": "wedges"}, {"name": "olive oil", "amount": "1", "unit": "tbsp"}, {"name": "garlic", "amount": "4", "unit": "cloves", "note": "minced"}, {"name": "lemons", "amount": "1", "note": "juice and zest"}, {"name": "dairy-free parmesan", "amount": "0.5", "unit": "cup"}, {"name": "parsley"}, {"name": "garlic powder", "amount": "2", "unit": "tsp"}, {"name": "Italian seasoning", "amount": "2", "unit": "tsp"}, {"name": "onion powder", "amount": "1", "unit": "tsp"}, {"name": "paprika", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "1", "unit": "tsp"}, {"name": "black pepper", "amount": "1", "unit": "tsp"}, {"name": "dairy-free Greek-style yogurt", "amount": "1", "unit": "cup"}, {"name": "dairy-free parmesan", "amount": "0.25", "unit": "cup", "note": "sauce"}, {"name": "lemons", "amount": "1", "unit": "tbsp", "note": "sauce"}, {"name": "Dijon mustard", "amount": "1", "unit": "tsp"}, {"name": "garlic powder", "amount": "1", "unit": "tsp", "note": "sauce"}, {"name": "onion powder", "amount": "0.5", "unit": "tsp", "note": "sauce"}, {"name": "salt", "amount": "0.5", "unit": "tsp", "note": "sauce"}, {"name": "black pepper", "amount": "0.5", "unit": "tsp", "note": "sauce"}, {"name": "water", "amount": "3", "unit": "tbsp"}], "steps": ["Toss potatoes, Brussels sprouts, onion, oil, garlic, lemon, seasoning on sheet pan; add seasoned chicken.", "Bake 20 minutes.", "Mix sauce.", "Add broccoli and bake 20 more minutes.", "Chop chicken; finish with dairy-free parmesan, parsley, sauce; divide into 6."], "links": ["https://www.instagram.com/reel/DgxZhBiqr9m/"]},
+  {"number": 20, "name": "Crispy rice bowls with coconut chicken", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "white rice"}, {"name": "GF coconut chicken"}, {"name": "sweet chili sauce"}, {"name": "avocados"}, {"name": "dairy-free creamy sauce"}], "steps": ["Make crispy-chewy rice.", "Top with sweet-chili coconut chicken, slaw, avocado, sauce."], "notes": ["Slaw vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/Dgp2ZlwJwEw/"]},
+  {"number": 26, "name": "Red lentil pizza with chicken", "group": "Protein Dinners", "mealType": "dinner", "cookTime": "soak 30 minutes; bake crust 10–15 minutes at 180°C; bake topped until cheese melts", "ingredients": [{"name": "red lentils", "amount": "100", "unit": "g"}, {"name": "water", "amount": "200", "unit": "ml"}, {"name": "chicken breast", "amount": "100", "unit": "g", "note": "boiled, or smoked salmon"}, {"name": "tomato paste", "amount": "2", "unit": "tbsp"}, {"name": "dairy-free shredded cheese", "amount": "50", "unit": "g"}, {"name": "red onions", "amount": "0.5"}, {"name": "chili flakes"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "thyme"}], "steps": ["Soak lentils 30 minutes and blend smooth.", "Spread on parchment and bake crust.", "Spread tomato paste and seasonings.", "Add onion, chicken, dairy-free cheese; bake until melted."], "links": ["https://www.instagram.com/reel/DaLWScVPy3b/"]},
+  {"number": 28, "name": "Crispy fried chicken", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "zucchini", "amount": "1"}, {"name": "onions", "amount": "0.25"}, {"name": "garlic", "amount": "4-5", "unit": "cloves"}, {"name": "sugar", "amount": "0.5", "unit": "cup"}, {"name": "white vinegar", "amount": "2", "unit": "cups"}, {"name": "water", "amount": "2", "unit": "tbsp"}, {"name": "salt", "amount": "1", "unit": "tbsp"}, {"name": "almond milk", "amount": "2-3", "unit": "cups"}, {"name": "hot sauce", "amount": "1", "unit": "tsp"}, {"name": "black pepper", "amount": "0.5", "unit": "tsp"}, {"name": "onion powder", "amount": "0.5", "unit": "tsp"}, {"name": "garlic powder", "amount": "0.5", "unit": "tsp"}, {"name": "dried parsley", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "2", "unit": "pinches"}, {"name": "chicken thighs", "amount": "5-6"}, {"name": "GF flour"}, {"name": "mayo", "amount": "0.5", "unit": "cup"}, {"name": "dried parsley", "amount": "2", "unit": "tsp", "note": "sauce"}, {"name": "onion powder", "amount": "0.5", "unit": "tsp", "note": "sauce"}, {"name": "garlic powder", "amount": "0.5", "unit": "tsp", "note": "sauce"}, {"name": "paprika", "amount": "1", "unit": "tsp"}, {"name": "cayenne pepper"}, {"name": "salt", "amount": "1", "unit": "tsp", "note": "sauce"}, {"name": "apple cider vinegar", "amount": "2-3", "unit": "tbsp"}, {"name": "lemons", "amount": "0.5", "note": "juiced"}, {"name": "black pepper", "note": "sauce"}], "steps": ["Make zucchini pickles.", "Marinate chicken in seasoned buttermilk swap.", "Coat in gluten-free flour and fry until crispy.", "Mix white barbecue sauce and serve."], "links": ["https://www.instagram.com/reel/Ddur0VyOeOo/"]},
+  {"number": 31, "name": "Chicken shawarma rice bake", "group": "Protein Dinners", "mealType": "dinner", "servings": "4", "cookTime": "bake 40–50 minutes; broil 2–4 minutes at 400°F", "ingredients": [{"name": "chicken thighs", "amount": "2", "unit": "lbs"}, {"name": "jasmine rice", "amount": "1", "unit": "cup"}, {"name": "chicken broth", "amount": "1.75", "unit": "cups"}, {"name": "cherry tomatoes", "amount": "1", "unit": "cup", "note": "halved"}, {"name": "red bell peppers", "amount": "1", "note": "diced"}, {"name": "red onions", "amount": "0.5", "note": "diced"}, {"name": "garlic", "amount": "3", "unit": "cloves", "note": "minced"}, {"name": "lemons", "amount": "1"}, {"name": "spinach", "amount": "2", "unit": "cups"}, {"name": "dairy-free feta", "amount": "0.5", "unit": "cup"}, {"name": "parsley"}, {"name": "paprika", "amount": "2", "unit": "tsp"}, {"name": "cumin", "amount": "2", "unit": "tsp"}, {"name": "ground coriander", "amount": "1.5", "unit": "tsp"}, {"name": "turmeric", "amount": "1", "unit": "tsp"}, {"name": "garlic powder", "amount": "1", "unit": "tsp"}, {"name": "onion powder", "amount": "1", "unit": "tsp"}, {"name": "cinnamon", "amount": "0.5", "unit": "tsp"}, {"name": "ground ginger", "amount": "0.5", "unit": "tsp"}, {"name": "salt", "amount": "1", "unit": "tsp"}, {"name": "black pepper", "amount": "0.5", "unit": "tsp"}], "steps": ["Add rice, vegetables, broth, half lemon juice, half seasoning to dish.", "Coat chicken with remaining seasoning and place on rice.", "Cover and bake until rice tender and chicken reaches 165°F.", "Broil briefly.", "Dice chicken; stir spinach and remaining lemon into rice.", "Finish with dairy-free feta-style cheese and parsley."], "notes": ["The reel lists 4 servings but also says to divide into 6"], "links": ["https://www.instagram.com/reel/DfUtX7jqfS1/"]},
+  {"number": 32, "name": "Bolognese potato bake", "group": "Protein Dinners", "mealType": "dinner", "servings": "6 meals", "cookTime": "boil potatoes 15–20 minutes; bake 15–20 minutes at 400°F", "ingredients": [{"name": "potatoes", "amount": "2", "unit": "lbs"}, {"name": "ground beef", "amount": "2", "unit": "lbs"}, {"name": "onions", "amount": "1", "unit": "medium", "note": "finely diced"}, {"name": "carrots", "amount": "1", "unit": "large", "note": "finely diced"}, {"name": "celery", "amount": "1", "unit": "stalk", "note": "finely diced"}, {"name": "garlic", "amount": "4", "unit": "cloves", "note": "minced"}, {"name": "olive oil", "amount": "1", "unit": "tbsp"}, {"name": "tomato paste", "amount": "2", "unit": "tbsp"}, {"name": "marinara", "amount": "24", "unit": "oz"}, {"name": "almond milk", "amount": "0.5", "unit": "cup"}, {"name": "dairy-free butter", "amount": "2", "unit": "tbsp"}, {"name": "dairy-free mozzarella", "amount": "1.5", "unit": "cups"}, {"name": "dairy-free parmesan", "amount": "0.25", "unit": "cup"}, {"name": "Italian seasoning", "amount": "2", "unit": "tsp"}, {"name": "paprika", "amount": "1", "unit": "tsp"}, {"name": "garlic powder", "amount": "1", "unit": "tsp"}, {"name": "onion powder", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "1", "unit": "tsp", "note": "divided"}, {"name": "black pepper", "amount": "0.5", "unit": "tsp"}, {"name": "chili flakes", "amount": "0.5", "unit": "tsp", "note": "optional"}], "steps": ["Boil potatoes until fork-tender; mash with dairy-free butter, almond milk, salt.", "Sauté onion, carrot, celery; add garlic.", "Brown beef; add seasoning and tomato paste.", "Add marinara and simmer 10–15 minutes.", "Layer beef over potatoes; top with dairy-free cheeses.", "Bake until hot and bubbling; broil 1–2 minutes if needed."], "links": ["https://www.instagram.com/reel/DfSJrAyq3LE/"]},
+  {"number": 34, "name": "Charred lemongrass chicken with edamame rice", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken thighs", "amount": "2", "unit": "lbs"}, {"name": "garlic", "amount": "6", "unit": "cloves"}, {"name": "shallots", "amount": "1", "note": "roughly chopped"}, {"name": "lemongrass", "amount": "1", "unit": "large stalk", "note": "roughly chopped"}, {"name": "limes", "amount": "2", "note": "juiced"}, {"name": "brown sugar", "amount": "0.25", "unit": "cup"}, {"name": "fish sauce", "amount": "0.25", "unit": "cup"}, {"name": "tamari", "amount": "2", "unit": "tbsp"}, {"name": "water", "amount": "2", "unit": "tbsp"}, {"name": "basmati rice", "amount": "2", "unit": "cups"}, {"name": "chicken broth", "amount": "3.5", "unit": "cups"}, {"name": "edamame", "amount": "1", "unit": "bag, 12 oz"}, {"name": "parsley", "amount": "1", "unit": "large bunch", "note": "minced"}, {"name": "togarashi", "amount": "1", "unit": "tbsp", "note": "plus more to taste"}, {"name": "salt"}, {"name": "fresh chiles"}, {"name": "limes"}, {"name": "fish sauce"}, {"name": "brown sugar"}], "steps": ["Blend marinade; pour over chicken and reserve some.", "Cook rice in chicken broth.", "Fold edamame, parsley, togarashi, salt into rice.", "Air-fry or broil chicken on high until charred and cooked through.", "Serve over rice with optional sauce."], "links": ["https://www.instagram.com/reel/Db_U55upA6a/"]},
+  {"number": 35, "name": "One-pan chicken leg quarters", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken leg quarters", "amount": "2"}, {"name": "onion powder", "amount": "0.5", "unit": "tsp"}, {"name": "garlic powder", "amount": "0.5", "unit": "tsp"}, {"name": "dried oregano", "amount": "0.5", "unit": "tsp"}, {"name": "dried parsley", "amount": "1", "unit": "tsp"}, {"name": "lemons", "amount": "1"}, {"name": "olive oil", "amount": "2-3", "unit": "tsp"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "onions", "amount": "1"}, {"name": "potatoes", "amount": "2", "unit": "large"}, {"name": "butternut squash", "amount": "0.5"}, {"name": "salt", "note": "vegetables"}, {"name": "olive oil", "note": "vegetables"}, {"name": "garlic", "amount": "1", "unit": "clove", "note": "drizzle"}, {"name": "balsamic vinegar", "amount": "1-2", "unit": "tsp"}, {"name": "lemons", "amount": "1-2", "unit": "tsp"}, {"name": "olive oil", "amount": "1", "unit": "tbsp", "note": "drizzle"}], "steps": ["Coat chicken with seasoning paste.", "Slice onion, potatoes, squash onto tray with oil and salt.", "Roast chicken over vegetables until cooked.", "Finish with garlic balsamic lemon drizzle."], "links": ["https://www.instagram.com/reel/DbRET48z8Xb/"]},
+  {"number": 36, "name": "Crispy beef stir-fry", "group": "Protein Dinners", "mealType": "dinner", "cookTime": "rice 40 minutes at 375°F", "ingredients": [{"name": "stir-fry beef", "amount": "2", "unit": "lbs", "note": "flank, or skirt"}, {"name": "tamari", "amount": "1", "unit": "tbsp"}, {"name": "black pepper"}, {"name": "garlic powder", "amount": "0.5", "unit": "tsp"}, {"name": "baking soda", "amount": "0.25", "unit": "tsp"}, {"name": "cornstarch", "amount": "0.25-0.333", "unit": "cup"}, {"name": "onions", "amount": "1"}, {"name": "red bell peppers", "amount": "2"}, {"name": "green onions", "amount": "1", "unit": "bunch"}, {"name": "garlic", "amount": "3-4", "unit": "cloves"}, {"name": "ginger", "amount": "1", "unit": "tbsp"}, {"name": "tamari", "amount": "1", "unit": "tbsp", "note": "sauce"}, {"name": "GF oyster sauce", "amount": "2", "unit": "tbsp"}, {"name": "white vinegar", "amount": "1", "unit": "tbsp"}, {"name": "chili flakes"}, {"name": "ketchup", "amount": "2", "unit": "tsp"}, {"name": "sugar", "amount": "1", "unit": "tsp"}, {"name": "white rice"}, {"name": "water"}], "steps": ["Bake covered rice with water to first knuckle.", "Thin-slice beef; season with tamari, pepper, garlic powder, baking soda.", "Coat beef in corn starch and crisp.", "Stir-fry onion, peppers, garlic, ginger.", "Add sauce and beef; toss until glazed.", "Serve over rice."], "links": ["https://www.instagram.com/reel/DfNkJS-zPCt/"]},
+  {"number": 37, "name": "Cheesy shredded chicken in tomato sauce", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "tomatoes", "amount": "700", "unit": "g"}, {"name": "chili flakes", "amount": "1", "unit": "tsp"}, {"name": "cumin", "amount": "1", "unit": "tsp"}, {"name": "cinnamon", "amount": "0.25", "unit": "tsp"}, {"name": "black pepper", "amount": "0.25", "unit": "tsp"}, {"name": "garlic", "amount": "1-2", "unit": "cloves", "note": "optional"}, {"name": "dairy-free shredded cheese", "note": "optional"}, {"name": "sugar", "amount": "1", "unit": "pinch"}, {"name": "dairy-free butter"}, {"name": "white rice", "note": "to serve"}], "steps": ["Simmer grated tomatoes until liquid reduces.", "Add spices and blend, with dairy-free butter if using.", "Boil chicken, reserve liquid, shred.", "Combine chicken with sauce.", "Top with dairy-free cheese, cover to melt, serve with rice and salad."], "notes": ["Salad as shown in the reel"], "links": ["https://www.instagram.com/reel/DfKzDMwR9S-/"]},
+  {"number": 38, "name": "Sticky tamari-ginger chicken", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken thighs"}, {"name": "tamari"}, {"name": "ginger"}, {"name": "green cabbage"}, {"name": "broccoli"}], "steps": ["Coat chicken in sticky tamari-ginger sauce.", "Roast with cabbage and broccoli until cooked."], "links": ["https://www.instagram.com/reel/De7MKaVThha/"]},
+  {"number": 39, "name": "Sausage and pepper pasta", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "GF pasta"}, {"name": "ground chicken"}, {"name": "garlic"}, {"name": "parsley"}, {"name": "fennel"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "anchovies"}, {"name": "onions"}, {"name": "red bell peppers"}, {"name": "coconut cream"}, {"name": "water"}], "steps": ["Season and brown ground chicken.", "Cook anchovies, onions, peppers.", "Add coconut cream and gluten-free pasta with pasta water.", "Toss and serve."], "links": ["https://www.instagram.com/reel/Dexnyahuz-D/"]},
+  {"number": 40, "name": "Fajita chicken mac and cheese", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "GF pasta"}, {"name": "chicken breast"}, {"name": "fajita seasoning"}, {"name": "red bell peppers"}, {"name": "onions"}, {"name": "dairy-free shredded cheese"}, {"name": "almond milk"}, {"name": "coconut cream"}], "steps": ["Cook chicken and fajita vegetables.", "Cook gluten-free pasta in same pot.", "Stir in dairy-free cheese sauce until creamy."], "links": ["https://www.instagram.com/reel/DeZnAA5CN_z/"]},
+  {"number": 41, "name": "Rosemary chicken with parmesan potatoes and broccoli", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "rosemary"}, {"name": "potatoes"}, {"name": "dairy-free parmesan"}, {"name": "broccoli"}], "steps": ["Season and cook chicken.", "Cook potatoes with dairy-free parmesan.", "Cook broccoli and portion meals."], "links": ["https://www.instagram.com/reel/DeX_5uux6PK/"]},
+  {"number": 42, "name": "Teriyaki chicken udon", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "GF udon-style noodles"}, {"name": "GF teriyaki sauce"}], "steps": ["Cook chicken.", "Cook gluten-free noodles.", "Toss with gluten-free teriyaki sauce and portion."], "links": ["https://www.instagram.com/reel/DeX_5uux6PK/"]},
+  {"number": 45, "name": "Twice-baked potatoes with sausage", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "potatoes"}, {"name": "chicken or turkey Italian sausage"}, {"name": "red bell peppers"}, {"name": "dairy-free Havarti"}], "steps": ["Bake potatoes and scoop flesh.", "Mix filling with sausage, peppers, dairy-free cheese.", "Refill skins and bake again until hot."], "links": ["https://www.instagram.com/reel/DdFhrTYuukP/"]},
+  {"number": 47, "name": "Pepperoni pizza", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "GF pizza dough"}, {"name": "tomato sauce"}, {"name": "dairy-free mozzarella"}, {"name": "turkey pepperoni"}], "steps": ["Make and shape gluten-free dough.", "Add sauce, dairy-free mozzarella, turkey pepperoni.", "Bake until crust is done and cheese melts."], "links": ["https://www.instagram.com/reel/DfACQd1tNPF/", "https://www.instagram.com/reel/DbJBx_fukEy/"]},
+  {"number": 48, "name": "Low-calorie chicken stir-fry", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "cornstarch"}, {"name": "baking soda"}, {"name": "tamari"}], "steps": ["Velvet chicken with cornstarch and baking soda.", "Stir-fry chicken and vegetables.", "Add sauce and toss."], "notes": ["Vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DaoYGCRu-dZ/"]},
+  {"number": 49, "name": "Steak frites", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "flat iron steak"}, {"name": "potatoes"}, {"name": "neutral oil"}, {"name": "red wine"}, {"name": "dairy-free butter"}, {"name": "salt"}, {"name": "black pepper"}], "steps": ["Cut and fry potatoes.", "Sear steak and rest.", "Make red wine pan sauce with dairy-free butter.", "Slice steak and serve with fries."], "links": ["https://www.instagram.com/reel/DaeF0WyOx8M/"]},
+  {"number": 50, "name": "Honey-Dijon chicken thighs", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken thighs"}, {"name": "honey"}, {"name": "Dijon mustard"}, {"name": "neutral oil"}], "steps": ["Whisk honey-Dijon marinade.", "Coat chicken thighs.", "Cook until done."], "notes": ["Seasonings as shown in the reel"], "links": ["https://www.instagram.com/reel/DZ_IeV6O3SI/"]},
+  {"number": 54, "name": "Gluten-free steak dinner", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "steak"}, {"name": "Brussels sprouts"}, {"name": "potatoes"}, {"name": "neutral oil"}, {"name": "salt"}, {"name": "black pepper"}], "steps": ["Cook steak.", "Cook Brussels sprouts and fries.", "Plate and serve."], "links": ["https://www.instagram.com/reel/Dc-C8NSOnVt/"]},
+  {"number": 59, "name": "Chicken-crust pizza", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "ground chicken"}, {"name": "eggs"}, {"name": "tomato sauce"}, {"name": "dairy-free shredded cheese"}], "steps": ["Mix ground chicken and eggs into crust.", "Bake crust.", "Add sauce, dairy-free cheese, toppings; bake until melted."], "notes": ["Toppings as shown in the reel"], "links": ["https://www.instagram.com/reel/DOnOW5fEcSE/", "https://www.instagram.com/reel/DU_15w6iRnu/"]},
+  {"number": 60, "name": "Air-fryer chicken breast", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}], "steps": ["Season chicken breast.", "Air-fry until cooked through. Times are in the reel."], "notes": ["Seasonings as shown in the reel"], "links": ["https://www.instagram.com/reel/DNiLOWoxdHI/"]},
+  {"number": 61, "name": "Cheesy chicken fajita burritos", "group": "Protein Dinners", "mealType": "dinner", "servings": "12 burritos", "ingredients": [{"name": "GF tortillas or wraps"}, {"name": "chicken breast"}, {"name": "fajita seasoning"}, {"name": "red bell peppers"}, {"name": "onions"}, {"name": "dairy-free shredded cheese"}, {"name": "white rice"}, {"name": "black beans"}], "steps": ["Cook chicken and fajita filling.", "Fill gluten-free tortillas.", "Roll burritos for freezer meal prep."], "links": ["https://www.instagram.com/reel/DMGVunyJSpv/"]},
+  {"number": 62, "name": "Pepperoni pizza loaf", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "GF crusty bread"}, {"name": "turkey pepperoni"}, {"name": "dairy-free shredded cheese"}, {"name": "tomato sauce"}], "steps": ["Layer filling in gluten-free dough/bread.", "Bake until golden and melted."], "links": ["https://www.instagram.com/reel/DFEDCWAp4zs/"]},
+  {"number": 63, "name": "Salmon in creamy vegetable sauce", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "salmon"}, {"name": "coconut cream"}, {"name": "lemons"}, {"name": "dairy-free parmesan"}], "steps": ["Score and sear salmon.", "Simmer in coconut-cream vegetable sauce with lemon and dairy-free parmesan."], "notes": ["Vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DCANNDypzcA/"]},
+  {"number": 64, "name": "Chicken Alfredo", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "GF pasta"}, {"name": "chicken breast"}, {"name": "coconut cream"}, {"name": "dairy-free parmesan"}, {"name": "garlic"}, {"name": "dairy-free butter"}], "steps": ["Cook chicken.", "Cook gluten-free pasta.", "Make dairy-free Alfredo sauce and toss."], "notes": ["Seasonings as shown in the reel"], "links": ["https://www.instagram.com/reel/C2tGKJlt6cw/"]},
+  {"number": 65, "name": "Triple smash cheeseburger with fries", "group": "Protein Dinners", "mealType": "dinner", "ingredients": [{"name": "ground beef"}, {"name": "dairy-free shredded cheese"}, {"name": "GF buns"}, {"name": "onions", "note": "caramelized"}, {"name": "potatoes"}, {"name": "dairy-free creamy sauce"}], "steps": ["Smash and cook beef patties; melt dairy-free cheese.", "Caramelize onions and fry potatoes.", "Assemble burger with sauce."], "links": ["https://www.instagram.com/reel/CLq1kHggLp_/"]},
+  {"number": 66, "name": "Pan-seared rump steak", "group": "Protein Dinners", "mealType": "dinner", "cookTime": "sear about 2 minutes, baste 2–3 minutes, rest same time as cooked", "ingredients": [{"name": "rump steak"}, {"name": "neutral oil"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "dairy-free butter"}, {"name": "garlic"}, {"name": "rosemary"}], "steps": ["Bring steak out of fridge about 10 minutes.", "Oil, salt, pepper; sear in hot pan.", "Flip, add dairy-free butter, garlic, rosemary; baste.", "Rest, carve, serve."], "links": ["https://www.instagram.com/reel/CLPvkp1FlqW/"]},
+
+  // ===========================
+  // SWEET POTATO DINNERS
+  // ===========================
+  {"number": 27, "name": "Loaded taco sweet potato bake", "group": "Sweet Potato Dinners", "mealType": "dinner", "servings": "6 meals", "cookTime": "roast 45 minutes; beef 7–10 minutes; bake 10–15 minutes at 400°F", "ingredients": [{"name": "sweet potatoes", "amount": "2.5", "unit": "lbs"}, {"name": "ground beef", "amount": "2", "unit": "lbs"}, {"name": "black beans", "amount": "1", "unit": "can, 15 oz", "note": "drained and rinsed"}, {"name": "corn", "amount": "1", "unit": "cup"}, {"name": "canned green chiles", "amount": "1", "unit": "can, 4 oz", "note": "drained"}, {"name": "dairy-free shredded cheese", "amount": "1.5", "unit": "cups"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "cilantro"}, {"name": "limes", "amount": "1"}, {"name": "chili powder", "amount": "2", "unit": "tbsp"}, {"name": "cumin", "amount": "2", "unit": "tsp"}, {"name": "paprika", "amount": "2", "unit": "tsp"}, {"name": "garlic powder", "amount": "1.5", "unit": "tsp"}, {"name": "onion powder", "amount": "1", "unit": "tsp"}, {"name": "dried oregano", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "1", "unit": "tsp"}, {"name": "black pepper", "amount": "0.5", "unit": "tsp"}, {"name": "Tajín", "note": "optional"}, {"name": "dairy-free Greek-style yogurt", "amount": "0.75", "unit": "cup", "note": "optional"}], "steps": ["Roast halved sweet potatoes cut-side down until fork-tender.", "Brown beef with seasoning blend.", "Mash sweet potatoes in dish.", "Layer beef, beans, chiles, corn, dairy-free cheese.", "Bake until hot; finish with cilantro, lime, optional toppings."], "links": ["https://www.instagram.com/reel/DfkLc10Kico/"]},
+  {"number": 33, "name": "Seared salmon with purple sweet potato mash", "group": "Sweet Potato Dinners", "mealType": "dinner", "ingredients": [{"name": "salmon"}, {"name": "purple sweet potatoes"}], "steps": ["Sear salmon.", "Serve over purple sweet potato mash."], "notes": ["Garnish as shown in the reel"], "links": ["https://www.instagram.com/reel/DdIH0K5RZFf/"]},
+  {"number": 43, "name": "Ribs with cucumber salad and sweet potatoes", "group": "Sweet Potato Dinners", "mealType": "dinner", "ingredients": [{"name": "beef ribs"}, {"name": "cucumbers"}, {"name": "sweet potatoes"}], "steps": ["Cook ribs.", "Make cucumber salad.", "Cook sweet potatoes and portion meals."], "notes": ["Salad dressing ingredients as shown in the reel"], "links": ["https://www.instagram.com/reel/DeX_5uux6PK/"]},
+  {"number": 44, "name": "Chicken and vegetable curry", "group": "Sweet Potato Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "curry powder"}, {"name": "sweet potatoes"}, {"name": "cauliflower"}, {"name": "zucchini"}], "steps": ["Prep chicken and vegetables.", "Cook curry until chicken and vegetables are done."], "notes": ["Other vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DeINnXNzdMl/"]},
+  {"number": 57, "name": "Fajita steak sweet potato nachos", "group": "Sweet Potato Dinners", "mealType": "dinner", "ingredients": [{"name": "sweet potatoes"}, {"name": "steak"}, {"name": "fajita seasoning"}, {"name": "red bell peppers"}, {"name": "onions"}, {"name": "dairy-free shredded cheese"}], "steps": ["Slice and cook sweet potatoes.", "Sear steak and fajita vegetables.", "Assemble nachos and melt dairy-free cheese."], "notes": ["Toppings as shown in the reel"], "links": ["https://www.instagram.com/reel/DZLFKtEqMeV/"]},
+  {"number": 58, "name": "Steak and egg bowl", "group": "Sweet Potato Dinners", "mealType": "dinner", "ingredients": [{"name": "purple sweet potatoes"}, {"name": "steak"}, {"name": "eggs", "amount": "1", "note": "amount implied by description but not stated as recipe amount"}, {"name": "avocados"}, {"name": "arugula"}, {"name": "red onions", "note": "pickled"}], "steps": ["Cook sweet potato, steak, and egg.", "Assemble bowl with avocado and arugula-pickled onion salad."], "links": ["https://www.instagram.com/reel/DZA2fFRMTkK/"]},
+  {"number": 67, "name": "Harvest bowls with chicken, quinoa, sweet potato", "group": "Sweet Potato Dinners", "mealType": "dinner", "ingredients": [{"name": "chicken breast"}, {"name": "quinoa"}, {"name": "sweet potatoes"}], "steps": ["Cook chicken, quinoa, sweet potato.", "Assemble bowls."], "links": ["https://www.instagram.com/p/DfPKJULMkvb/"]},
+
+  // ===========================
+  // BREAKFAST
+  // ===========================
+  {"number": 1, "name": "Blueberry baked oats with chia jam", "group": "Breakfast", "mealType": "breakfast", "servings": "6 meals", "cookTime": "bake 40–50 minutes; topping simmer 8–10 minutes", "ingredients": [{"name": "GF rolled oats", "amount": "3.5", "unit": "cups"}, {"name": "bananas", "amount": "2", "note": "236g peeled"}, {"name": "eggs", "amount": "2"}, {"name": "egg whites", "amount": "2", "unit": "cups"}, {"name": "dairy-free Greek-style yogurt", "amount": "2", "unit": "cups"}, {"name": "baking powder", "amount": "2", "unit": "tsp"}, {"name": "vanilla extract", "amount": "3", "unit": "tsp"}, {"name": "cinnamon", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "0.25", "unit": "tsp"}, {"name": "zero-calorie sweetener", "amount": "0.25", "unit": "cup"}, {"name": "blueberries", "amount": "3", "unit": "cups"}, {"name": "water", "amount": "2", "unit": "tbsp"}, {"name": "chia seeds", "amount": "3", "unit": "tbsp"}, {"name": "lemons", "amount": "2", "unit": "tsp"}, {"name": "vanilla extract", "amount": "1", "unit": "tsp", "note": "for topping"}, {"name": "zero-calorie sweetener", "amount": "2", "unit": "tbsp", "note": "for topping"}], "steps": ["Heat oven to 350°F and grease a 9x13 dish.", "Mash bananas in the dish.", "Mix in eggs, egg whites, yogurt swap, vanilla, cinnamon, salt, and sweetener.", "Mix in oats swap and baking powder; rest 10 minutes.", "Bake uncovered until set and golden.", "Simmer blueberries with water, mashing as they soften.", "Stir in chia, lemon, vanilla, and sweetener; rest 15 minutes.", "Cool oats 15 minutes, spread topping over, and divide into 6."], "links": ["https://www.instagram.com/reel/Dg-QWwxKemg/"]},
+  {"number": 2, "name": "Mini banana pancakes", "group": "Breakfast", "mealType": "breakfast", "ingredients": [{"name": "bananas", "amount": "2", "note": "sliced about 1cm"}, {"name": "eggs", "amount": "1"}, {"name": "sugar", "amount": "1", "unit": "tbsp"}, {"name": "GF flour", "amount": "125", "unit": "g"}, {"name": "baking powder", "amount": "1", "unit": "tsp"}, {"name": "almond milk", "amount": "100", "unit": "ml"}, {"name": "strawberries"}, {"name": "maple syrup"}], "steps": ["Mix egg, sugar, flour swap, baking powder, and almond milk into batter.", "Add banana slices to batter.", "Fry in a lightly oiled pan until golden brown.", "Serve with berries, maple syrup, or powdered sugar."], "notes": ["Berries, maple syrup, or powdered sugar to serve"], "links": ["https://www.instagram.com/reel/Dg4ScvvInMf/"]},
+  {"number": 3, "name": "Chocolate chia pudding", "group": "Breakfast", "mealType": "breakfast", "servings": "2", "cookTime": "chill at least 30 minutes or overnight", "ingredients": [{"name": "chia seeds", "amount": "0.333", "unit": "cup"}, {"name": "almond milk", "amount": "1", "unit": "cup"}, {"name": "soy yogurt", "amount": "0.25", "unit": "cup"}, {"name": "cocoa powder", "amount": "2", "unit": "tbsp"}, {"name": "raspberries", "amount": "0.25", "unit": "cup"}, {"name": "maple syrup", "amount": "0.25", "unit": "cup"}], "steps": ["Mix chia seeds and almond milk.", "Leave to thicken at least 30 minutes or overnight.", "Blend chia pudding with cacao and maple syrup until smooth.", "Pour into jars and top with yogurt, cocoa dusting, and raspberries."], "links": ["https://www.instagram.com/reel/DfpTT7fIKuA/"]},
+  {"number": 4, "name": "Tiramisu chia pudding", "group": "Breakfast", "mealType": "breakfast", "servings": "2", "cookTime": "refrigerate at least 4 hours or overnight", "ingredients": [{"name": "chia seeds", "amount": "0.5", "unit": "cup"}, {"name": "almond milk", "amount": "1.25", "unit": "cups"}, {"name": "coconut yogurt", "amount": "0.5", "unit": "cup"}, {"name": "espresso", "amount": "1", "unit": "double shot", "note": "about 2 oz, cooled"}, {"name": "maple syrup", "amount": "2", "unit": "tbsp"}, {"name": "vanilla extract", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "1", "unit": "pinch"}, {"name": "coconut yogurt", "amount": "0.5", "unit": "cup", "note": "for topping"}, {"name": "maple syrup", "amount": "1", "unit": "tbsp", "note": "for topping"}, {"name": "vanilla extract", "amount": "0.5", "unit": "tsp", "note": "for topping"}, {"name": "cocoa powder", "amount": "1", "unit": "tbsp", "note": "for dusting"}], "steps": ["Whisk almond milk, coconut yogurt, espresso, maple syrup, vanilla, salt, and chia.", "Rest 10 minutes, then whisk again.", "Cover and refrigerate at least 4 hours or overnight.", "Stir topping yogurt, maple syrup, and vanilla.", "Divide pudding into two jars, add topping, and dust with cocoa."], "links": ["https://www.instagram.com/reel/DgyPBhTSy24/"]},
+  {"number": 5, "name": "Stuffed strawberry chocolate-chip pancake", "group": "Breakfast", "mealType": "breakfast", "ingredients": [{"name": "eggs", "amount": "1"}, {"name": "sugar", "amount": "3", "unit": "tbsp"}, {"name": "almond milk", "amount": "1", "unit": "cup"}, {"name": "GF flour", "amount": "1", "unit": "cup"}, {"name": "baking powder", "amount": "1", "unit": "packet"}, {"name": "vanilla sugar", "amount": "1", "unit": "packet"}, {"name": "dairy-free chocolate"}, {"name": "strawberries"}, {"name": "neutral oil", "note": "for greasing pan"}], "steps": ["Mix ingredients until smooth.", "Lightly grease a non-stick pan and cook on low heat.", "Pour in batter and do not touch for a few minutes.", "Lift edge gently and let uncooked batter flow underneath.", "Add strawberries and dairy-free chocolate on the flowing batter.", "Fold cooked layer over filling, flip carefully, and cook other side."], "links": ["https://www.instagram.com/reel/Ddq75bRsaVF/"]},
+  {"number": 6, "name": "Oat-and-egg sandwich wrap", "group": "Breakfast", "mealType": "breakfast", "ingredients": [{"name": "GF rolled oats", "amount": "3", "unit": "tbsp"}, {"name": "water", "amount": "1", "unit": "cup"}, {"name": "eggs", "amount": "3", "note": "or 2 if preferred"}, {"name": "sesame seeds"}, {"name": "nigella seeds"}, {"name": "lettuce"}, {"name": "tomatoes"}, {"name": "red bell peppers"}, {"name": "dairy-free labne-style spread"}, {"name": "tomato paste"}], "steps": ["Put oats in pan and sprinkle with water.", "Cook on medium or low heat until slightly thickened.", "Crack eggs over oats, spread, and cook fully.", "Flip and cook the other side.", "Cut from one corner, add filling, fold, and serve."], "links": ["https://www.instagram.com/reel/DaFb1NBPboo/"]},
+  {"number": 7, "name": "Sweet potato protein pancakes", "group": "Breakfast", "mealType": "breakfast", "servings": "1", "cookTime": "microwave sweet potato 5–8 minutes; cook pancakes 3–4 minutes per side", "ingredients": [{"name": "sweet potatoes", "amount": "1", "unit": "small", "note": "about 145g raw"}, {"name": "eggs", "amount": "2"}, {"name": "vanilla plant-based protein powder", "amount": "0.5", "unit": "scoop", "note": "about 15g"}, {"name": "almond milk", "amount": "2", "unit": "tbsp", "note": "if needed"}, {"name": "coconut oil", "amount": "1", "unit": "tsp"}, {"name": "maple syrup", "amount": "1", "unit": "tbsp", "note": "to serve"}, {"name": "cinnamon", "amount": "1", "unit": "pinch", "note": "optional"}], "steps": ["Poke holes in sweet potato, wrap in damp paper towel, and microwave until soft.", "Cool slightly, peel, and mash with eggs and protein powder.", "Cook small pancakes in coconut oil over medium-low heat.", "Flip when edges look set and cook other side.", "Serve with coconut oil, maple syrup, and cinnamon if using."], "links": ["https://www.instagram.com/reel/Df30T2szqRB/"]},
+  {"number": 8, "name": "High-protein breakfast casserole", "group": "Breakfast", "mealType": "breakfast", "servings": "6 meals", "cookTime": "bake 45–55 minutes", "ingredients": [{"name": "sweet potato tots", "amount": "60", "unit": "pieces"}, {"name": "turkey breakfast sausage", "amount": "10", "unit": "oz", "note": "cooked and crumbled"}, {"name": "eggs", "amount": "8"}, {"name": "egg whites", "amount": "2", "unit": "cups"}, {"name": "dairy-free cottage cheese", "amount": "2", "unit": "cups"}, {"name": "red bell peppers", "amount": "1", "note": "diced"}, {"name": "onions", "amount": "1", "unit": "small", "note": "diced"}, {"name": "zucchini", "amount": "1", "unit": "small", "note": "diced"}, {"name": "dairy-free parmesan", "amount": "0.25", "unit": "cup"}, {"name": "green onions", "note": "sliced"}, {"name": "garlic powder", "amount": "1", "unit": "tsp"}, {"name": "paprika", "amount": "1", "unit": "tsp"}, {"name": "onion powder", "amount": "0.5", "unit": "tsp"}, {"name": "black pepper", "amount": "0.5", "unit": "tsp"}, {"name": "salt", "amount": "0.5", "unit": "tsp"}, {"name": "neutral oil"}], "steps": ["Heat oven to 400°F and spray a 9x13 dish.", "Whisk eggs, egg whites, cottage-cheese swap, and seasonings in dish.", "Mix in sweet potato tots, turkey sausage, pepper, onion, and zucchini.", "Sprinkle dairy-free parmesan over top.", "Bake uncovered until center is set.", "Top with green onions, rest 10 minutes, and cut into 6 servings."], "links": ["https://www.instagram.com/reel/DeWxucMqBGs/"]},
+  {"number": 9, "name": "Tiramisu baked oats", "group": "Breakfast", "mealType": "breakfast", "ingredients": [{"name": "GF rolled oats"}, {"name": "espresso"}, {"name": "dairy-free protein yogurt"}], "steps": ["Make baked oats with coffee.", "Top with protein yogurt frosting."], "links": ["https://www.instagram.com/reel/DbtDIUANsNJ/"]},
+  {"number": 10, "name": "Meal-prep frittata", "group": "Breakfast", "mealType": "breakfast", "servings": "6", "cookTime": "about 30 minutes at 350°F", "ingredients": [{"name": "eggs", "amount": "12"}, {"name": "dairy-free cottage cheese", "amount": "1.5", "unit": "cups"}, {"name": "salt", "amount": "1", "unit": "pinch"}, {"name": "olive oil", "amount": "1-2", "unit": "tbsp"}, {"name": "onions", "amount": "0.5"}, {"name": "tomatoes", "amount": "1", "unit": "cup"}, {"name": "turkey breakfast sausage", "amount": "12"}, {"name": "spinach", "amount": "2", "unit": "handfuls"}], "steps": ["Dice onion and tomatoes.", "Sweat onion in olive oil; cook sausage and spinach.", "Whisk eggs, cottage-cheese swap, and salt.", "Combine in pan and bake until set.", "Cool and cut into 6."], "links": ["https://www.instagram.com/reel/DZOpGI0OP3k/"]},
+  {"number": 11, "name": "Chocolate American pancake", "group": "Breakfast", "mealType": "breakfast", "ingredients": [{"name": "GF flour", "amount": "1", "unit": "cup"}, {"name": "almond milk", "amount": "1", "unit": "cup"}, {"name": "eggs", "amount": "1"}, {"name": "neutral oil", "amount": "1", "unit": "tbsp"}, {"name": "vanilla extract", "amount": "1", "unit": "tbsp"}, {"name": "baking powder", "amount": "1", "unit": "tbsp"}, {"name": "cocoa powder", "amount": "3", "unit": "tbsp"}, {"name": "dairy-free chocolate"}, {"name": "strawberries"}], "steps": ["Mix batter.", "Cook thick pancake in one pan.", "Add dairy-free chocolate and strawberries, fold, and finish cooking."], "links": ["https://www.instagram.com/reel/DVJ8qh2kQ7U/"]},
+  {"number": 12, "name": "Soufflé omelette", "group": "Breakfast", "mealType": "breakfast", "ingredients": [{"name": "eggs"}], "steps": [], "links": ["https://www.instagram.com/reel/DEVaQDtS2WJ/"]},
+  {"number": 13, "name": "Crepioca wrap", "group": "Breakfast", "mealType": "breakfast", "servings": "1 crepe", "ingredients": [{"name": "egg whites", "amount": "60", "unit": "g"}, {"name": "tapioca flour", "amount": "2", "unit": "tbsp", "note": "15g"}, {"name": "salt", "amount": "1", "unit": "pinch"}], "steps": ["Mix without beating until flour dissolves.", "Pour into hot 8-inch pan and swirl thin.", "Flip once."], "links": ["https://www.instagram.com/reel/DeX77iVg30L/"]},
+
+  // ===========================
+  // LUNCH
+  // ===========================
+  {"number": 14, "name": "Sweet chili chicken crispy rice salad", "group": "Lunch", "mealType": "lunch", "servings": "6", "cookTime": "rice 35–45 minutes at 375°F", "ingredients": [{"name": "cucumbers", "amount": "4", "unit": "large", "note": "sliced"}, {"name": "edamame", "amount": "250", "unit": "g"}, {"name": "green onions", "amount": "1", "note": "diced"}, {"name": "red onions", "amount": "0.5", "note": "diced"}, {"name": "white rice", "amount": "720", "unit": "g", "note": "cooked"}, {"name": "tamari", "amount": "3", "unit": "tsp"}, {"name": "tamari", "amount": "1.5", "unit": "tsp"}, {"name": "chili oil", "amount": "1", "unit": "tsp"}, {"name": "GF chicken tenders", "amount": "15"}, {"name": "dairy-free Greek-style yogurt", "amount": "400", "unit": "g"}, {"name": "sweet chili sauce", "amount": "250", "unit": "ml"}, {"name": "sriracha", "amount": "35", "unit": "ml"}, {"name": "limes", "amount": "0.5", "note": "juiced"}, {"name": "garlic powder", "amount": "0.5", "unit": "tsp"}, {"name": "onion powder", "amount": "0.5", "unit": "tsp"}, {"name": "salt", "amount": "0.5", "unit": "tsp"}, {"name": "paprika", "amount": "1", "unit": "tsp"}, {"name": "sesame oil", "amount": "25", "unit": "ml"}, {"name": "sesame seeds", "note": "garnish"}], "steps": ["Whisk sauce ingredients and refrigerate.", "Mix rice with tamari and chili oil; spread thin.", "Bake rice, flipping every 10 minutes, until crispy.", "Prepare vegetables and edamame; air-fry chicken and cut bite-size.", "Cool slightly, combine with sauce, garnish, divide into 6."], "links": ["https://www.instagram.com/reel/Dg-xx85IELj/"]},
+  {"number": 15, "name": "Cucumber salad with chicken", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "cucumbers"}, {"name": "chicken breast"}, {"name": "dairy-free Greek-style yogurt"}], "steps": [], "notes": ["Seasonings as shown in the reel"], "links": ["https://www.instagram.com/reel/DfStqEVMpHn/"]},
+  {"number": 16, "name": "Sushi cake", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "salmon"}, {"name": "sushi rice", "amount": "2", "unit": "cups"}, {"name": "rice vinegar", "amount": "3", "unit": "tbsp"}, {"name": "sugar", "amount": "1", "unit": "tbsp"}, {"name": "salt", "amount": "1", "unit": "tsp"}, {"name": "nori"}, {"name": "dairy-free cream cheese"}, {"name": "avocados", "amount": "1"}, {"name": "cucumbers", "amount": "1"}, {"name": "salt", "note": "for the salmon"}, {"name": "sugar", "note": "for the salmon"}, {"name": "black pepper", "note": "for the salmon"}], "steps": ["Season salmon and refrigerate.", "Cook rice; fold in vinegar, sugar, and salt; cool.", "Dice salmon, avocado, cucumber; cut nori.", "Layer rice, dairy-free cream cheese, salmon, cucumber, avocado, nori.", "Press, unmold, decorate, slice."], "links": ["https://www.instagram.com/reel/DfDGo3zvXg3/"]},
+  {"number": 17, "name": "Burrata-style roasted tomato sandwich", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "GF crusty bread"}, {"name": "olive oil"}, {"name": "dairy-free pesto"}, {"name": "dairy-free burrata"}, {"name": "chili oil"}, {"name": "cherry tomatoes", "note": "roasted"}, {"name": "balsamic glaze"}, {"name": "basil"}, {"name": "garlic", "note": "roasted"}], "steps": ["Slice and toast bread with olive oil.", "Spread pesto and dairy-free burrata-style cheese.", "Add chili oil and roasted tomatoes.", "Add balsamic glaze and basil.", "Spread roasted garlic on top bread, close, press, slice."], "links": ["https://www.instagram.com/reel/De1xDHhobXX/"]},
+  {"number": 21, "name": "Vegetable and shrimp salad rolls", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "shrimp"}, {"name": "dairy-free Greek-style yogurt"}], "steps": ["Assemble salad rolls and serve with sauce."], "notes": ["Vegetables as shown in the reel", "Peanut sauce ingredients as shown in the reel"], "links": ["https://www.instagram.com/reel/Dgh9jBENk9i/"]},
+  {"number": 22, "name": "Green goddess salad with salmon", "group": "Lunch", "mealType": "lunch", "cookTime": "roast salmon and broccoli 10–12 minutes at 450°F", "ingredients": [{"name": "garlic", "amount": "3", "unit": "cloves"}, {"name": "rosemary", "amount": "1", "unit": "sprig"}, {"name": "thyme", "amount": "2-3", "unit": "sprigs"}, {"name": "dill", "amount": "0.25", "unit": "cup"}, {"name": "chives", "amount": "0.25", "unit": "cup"}, {"name": "parsley", "amount": "0.5", "unit": "cup"}, {"name": "salt"}, {"name": "lemons", "amount": "1-1.5", "note": "juiced"}, {"name": "dairy-free Greek-style yogurt", "amount": "1-1.5", "unit": "cups"}, {"name": "olive oil", "amount": "1-2", "unit": "tbsp", "note": "if using yogurt"}, {"name": "salmon", "amount": "1", "unit": "lb"}, {"name": "broccoli"}, {"name": "green onions"}, {"name": "pears"}, {"name": "walnuts"}], "steps": ["Blend dressing ingredients.", "Roast broccoli and salmon.", "Combine with green onion, pears, walnuts, dressing."], "links": ["https://www.instagram.com/reel/Dgdng6szTnH/"]},
+  {"number": 23, "name": "Sushi-style burrito", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "nori"}, {"name": "rice paper"}, {"name": "white rice"}, {"name": "GF chicken tenders"}, {"name": "cucumbers"}, {"name": "carrots"}, {"name": "GF chili sesame sauce"}, {"name": "GF black garlic mayo"}], "steps": ["Fill nori/rice paper with rice, chicken, vegetables, sauces.", "Roll as burrito."], "links": ["https://www.instagram.com/reel/DgYou1tuUMt/"]},
+  {"number": 24, "name": "Bang bang summer roll", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "rice paper"}, {"name": "lettuce"}, {"name": "avocados"}, {"name": "tofu"}, {"name": "dairy-free bang bang sauce"}], "steps": ["Fill rice paper with lettuce, vegetables, avocado, tofu.", "Roll and serve with sauce."], "notes": ["Julienned vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DgX7y1TBggZ/"]},
+  {"number": 25, "name": "Crispy rice-paper dumplings", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "rice paper"}, {"name": "tofu"}, {"name": "ginger"}, {"name": "garlic"}, {"name": "peanut sauce"}], "steps": ["Fill rice paper with ginger-garlic tofu and vegetables.", "Pan-fry until crispy.", "Serve with peanut sauce."], "notes": ["Vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DdUMU18Bbh_/"]},
+  {"number": 29, "name": "Chicken souvlaki sandwich", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "olive oil", "amount": "2-3", "unit": "tbsp", "note": "marinade"}, {"name": "white vinegar", "amount": "1", "unit": "tbsp"}, {"name": "dried parsley", "amount": "2", "unit": "tsp"}, {"name": "dried oregano", "amount": "2", "unit": "tsp"}, {"name": "garlic", "amount": "5-6", "unit": "cloves", "note": "crushed"}, {"name": "lemons", "amount": "1"}, {"name": "olives", "amount": "2-3", "unit": "tbsp"}, {"name": "chicken thighs", "amount": "5-6"}, {"name": "red onions", "amount": "0.5"}, {"name": "cucumbers", "amount": "1"}, {"name": "tomatoes", "unit": "handfuls"}, {"name": "olives", "amount": "0.5", "unit": "cup"}, {"name": "parsley", "amount": "0.25", "unit": "cup"}, {"name": "lemons", "note": "salad"}, {"name": "white vinegar", "amount": "2", "unit": "tbsp", "note": "salad"}, {"name": "olive oil", "amount": "2-3", "unit": "tbsp", "note": "salad"}, {"name": "garlic", "amount": "2", "unit": "cloves", "note": "salad"}, {"name": "salt"}, {"name": "cucumbers", "amount": "2", "note": "halved and seeded, tzatziki"}, {"name": "garlic", "amount": "1", "unit": "clove", "note": "tzatziki"}, {"name": "salt", "amount": "1", "unit": "pinch", "note": "tzatziki"}, {"name": "dairy-free Greek-style yogurt", "amount": "1.5-2", "unit": "cups"}, {"name": "dill", "amount": "2-3", "unit": "tbsp"}, {"name": "mint", "amount": "1", "unit": "tbsp"}, {"name": "white vinegar", "amount": "2", "unit": "tbsp"}, {"name": "olive oil", "amount": "1-2", "unit": "tbsp", "note": "tzatziki"}, {"name": "GF pita"}, {"name": "dairy-free feta"}], "steps": ["Marinate chicken.", "Grill chicken.", "Mix cucumber tomato salad.", "Mix tzatziki with dairy-free yogurt.", "Assemble in gluten-free pita with dairy-free feta-style cheese."], "links": ["https://www.instagram.com/reel/DffnROHThwj/"]},
+  {"number": 30, "name": "Sesame tofu slaw", "group": "Lunch", "mealType": "lunch", "cookTime": "tofu 7–9 minutes", "ingredients": [{"name": "carrots", "amount": "1", "unit": "large", "note": "matchsticks"}, {"name": "cucumbers", "amount": "3", "unit": "mini", "note": "chopped"}, {"name": "red bell peppers", "amount": "1", "note": "chopped"}, {"name": "green cabbage", "amount": "0.25", "note": "shredded"}, {"name": "red onions", "amount": "0.25", "note": "thinly sliced"}, {"name": "cilantro", "amount": "1", "unit": "handful", "note": "chopped"}, {"name": "parsley", "amount": "1", "unit": "handful", "note": "chopped"}, {"name": "tofu", "amount": "1", "unit": "block", "note": "1-inch cubes"}, {"name": "sesame seeds"}, {"name": "lemons", "amount": "2", "note": "juiced"}, {"name": "olive oil", "amount": "0.25", "unit": "cup"}, {"name": "sesame oil", "amount": "2", "unit": "tbsp"}, {"name": "garlic", "amount": "2", "unit": "cloves", "note": "grated"}, {"name": "ginger", "amount": "1", "unit": "inch", "note": "grated"}, {"name": "tamari", "amount": "1", "unit": "tbsp"}, {"name": "rice vinegar", "amount": "2", "unit": "tbsp"}, {"name": "honey", "amount": "1", "unit": "tsp"}, {"name": "salt", "amount": "0.5", "unit": "tsp"}, {"name": "black pepper", "amount": "0.25", "unit": "tsp"}, {"name": "nutritional yeast", "amount": "2", "unit": "tbsp"}, {"name": "GF miso", "amount": "2", "unit": "tbsp"}, {"name": "neutral oil"}], "steps": ["Combine slaw vegetables and herbs.", "Blend dressing.", "Dress slaw with 1/4 cup dressing.", "Press tofu, cube, toss with remaining dressing, rest 5 minutes.", "Pan-fry tofu until seared; toss warm with dressing.", "Serve tofu over slaw with sesame seeds."], "links": ["https://www.instagram.com/reel/DfYTrDBRgY6/"]},
+  {"number": 46, "name": "Crispy rice sushi salad with salmon", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "white rice"}, {"name": "salmon"}, {"name": "mayo"}, {"name": "sriracha"}], "steps": ["Crisp rice.", "Combine with salmon and vegetables.", "Dress with spicy dairy-free mayo."], "notes": ["Vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DbJGzSkR3pt/"]},
+  {"number": 51, "name": "Vegetable stir-fry with rice noodles", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "rice noodles"}, {"name": "tamari"}], "steps": ["Soak rice noodles.", "Stir-fry vegetables.", "Add noodles and sauce; toss."], "notes": ["Vegetables as shown in the reel"], "links": ["https://www.instagram.com/reel/DYH0_APuaiO/"]},
+  {"number": 52, "name": "Philadelphia and Alaska sushi rolls", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "salmon", "note": "cured"}, {"name": "sushi rice"}, {"name": "nori"}, {"name": "dairy-free cream cheese"}, {"name": "avocados"}, {"name": "cucumbers"}], "steps": ["Cure salmon.", "Prepare sushi rice.", "Roll Philadelphia and Alaska rolls."], "links": ["https://www.instagram.com/reel/DdW_LM5PKoQ/"]},
+  {"number": 53, "name": "Crispy rice tostadas with tuna", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "white rice"}, {"name": "ahi tuna", "note": "seared"}, {"name": "avocados"}, {"name": "cucumbers"}, {"name": "green onions"}], "steps": ["Crisp rice tostadas.", "Top with seared tuna, avocado, cucumber, scallions."], "links": ["https://www.instagram.com/reel/DdPyBsnvoYV/"]},
+  {"number": 55, "name": "Pizza omelette chicken wrap", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "eggs"}, {"name": "chicken breast"}, {"name": "dairy-free shredded cheese"}, {"name": "tomato sauce"}, {"name": "GF tortillas or wraps"}], "steps": ["Cook omelette with pizza toppings.", "Add chicken and wrap in gluten-free wrap."], "links": ["https://www.instagram.com/reel/DczlMYRPcpM/"]},
+  {"number": 56, "name": "Zucchini-tomato pasta", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "GF pasta"}, {"name": "zucchini"}, {"name": "tomatoes"}, {"name": "olive oil"}, {"name": "garlic"}], "steps": ["Cook zucchini and tomato into sauce.", "Cook gluten-free pasta.", "Toss pasta with sauce."], "notes": ["Seasonings as shown in the reel"], "links": ["https://www.instagram.com/reel/DaBU4FutkT0/"]},
+  {"number": 78, "name": "Creamy cucumber salad jar", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "cucumbers"}, {"name": "red onions"}, {"name": "tofu"}, {"name": "edamame"}, {"name": "carrots"}, {"name": "green onions"}, {"name": "avocados"}, {"name": "dairy-free cream cheese"}, {"name": "mayo"}, {"name": "sriracha"}, {"name": "tamari"}, {"name": "chili oil"}], "steps": ["Layer salad ingredients in jar.", "Add creamy dressing ingredients and shake/mix."], "links": ["https://www.instagram.com/reel/DgG66nhh8Tw/"]},
+  {"number": 107, "name": "Tuna salad", "group": "Lunch", "mealType": "lunch", "ingredients": [{"name": "canned tuna"}, {"name": "lemons"}, {"name": "white vinegar"}, {"name": "mayo"}, {"name": "wasabi"}, {"name": "GF and DF Italian dressing"}, {"name": "salt"}, {"name": "gherkins"}, {"name": "red onions"}, {"name": "fresh chiles"}, {"name": "peas"}, {"name": "corn"}, {"name": "apples", "note": "add at end"}, {"name": "olives", "note": "mentioned in transcript"}], "steps": ["Combine tuna salad ingredients.", "Add apples at end."], "notes": ["Jalapeño chips are crisped in oil"], "links": ["https://www.instagram.com/reel/DEOO-28RHSm/"]},
+
+  // ===========================
+  // SIDES
+  // ===========================
+  {"number": 68, "name": "Antioxidant Crunch Salad", "group": "Sides", "mealType": "side", "servings": "4–6 side or 2–3 main", "cookTime": "roast sweet potatoes 25–30 minutes at 425°F", "ingredients": [{"name": "sweet potatoes", "amount": "2", "unit": "medium", "note": "cubed"}, {"name": "red cabbage", "amount": "2", "unit": "cups"}, {"name": "edamame", "amount": "1.5", "unit": "cups", "note": "cooked"}, {"name": "cucumbers", "amount": "1"}, {"name": "oranges", "amount": "1-2", "note": "chopped"}, {"name": "green onions", "amount": "3"}, {"name": "parsley", "amount": "0.25", "unit": "cup"}, {"name": "pistachios", "amount": "0.333", "unit": "cup"}, {"name": "sesame seeds", "amount": "1", "unit": "tbsp"}, {"name": "olive oil", "amount": "3", "unit": "tbsp"}, {"name": "oranges", "amount": "3", "unit": "tbsp"}, {"name": "dairy-free Greek-style yogurt", "amount": "2", "unit": "tbsp"}, {"name": "oranges", "amount": "1", "unit": "tsp"}, {"name": "lemons", "amount": "1", "unit": "tbsp"}, {"name": "honey", "amount": "1", "unit": "tbsp"}, {"name": "whole-grain mustard", "amount": "2", "unit": "tsp"}, {"name": "ground ginger", "amount": "0.25", "unit": "tsp"}, {"name": "garlic", "amount": "1", "unit": "clove", "note": "minced"}, {"name": "salt", "amount": "0.5", "unit": "tsp"}, {"name": "black pepper", "amount": "0.25", "unit": "tsp"}, {"name": "olive oil"}, {"name": "paprika"}, {"name": "salt"}, {"name": "black pepper"}], "steps": ["Roast sweet potatoes with oil, paprika, salt, pepper.", "Cook edamame; cool both.", "Combine salad ingredients.", "Whisk dressing, pour over, toss."], "links": ["https://www.instagram.com/reel/Dg_TZY-hyDD/"]},
+  {"number": 69, "name": "Pickled red cabbage", "group": "Sides", "mealType": "side", "cookTime": "rest 15–20 minutes; refrigerate overnight", "ingredients": [{"name": "red cabbage"}, {"name": "salt"}, {"name": "water", "amount": "1", "unit": "cup"}, {"name": "lemons", "amount": "0.5", "note": "juiced"}, {"name": "white vinegar", "amount": "0.75", "unit": "cup"}, {"name": "sugar", "amount": "1", "unit": "tbsp"}], "steps": ["Slice and wash cabbage.", "Rub with rock salt 4–5 minutes; rest 15–20 minutes.", "Mix brine until sugar dissolves.", "Pack cabbage in containers, cover with brine, refrigerate overnight."], "links": ["https://www.instagram.com/reel/DgiRCrbqsNk/"]},
+  {"number": 70, "name": "Extra-long crispy fries", "group": "Sides", "mealType": "side", "ingredients": [{"name": "potatoes", "note": "boiled and mashed"}, {"name": "cornstarch"}, {"name": "neutral oil"}], "steps": ["Mix mashed potatoes with herbs and starch.", "Roll flat and cut into long strips.", "Deep-fry until crispy."], "notes": ["Herbs as shown in the reel"], "links": ["https://www.instagram.com/reel/DgYcqscP1FV/"]},
+  {"number": 72, "name": "Ezme", "group": "Sides", "mealType": "side", "cookTime": "rest at least 30 minutes in fridge for used recipe", "ingredients": [{"name": "red bell peppers", "amount": "2"}, {"name": "onions", "amount": "1"}, {"name": "tomatoes", "amount": "3"}, {"name": "parsley", "amount": "1", "unit": "small bunch"}, {"name": "fresh chiles", "amount": "2"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "pepper paste", "amount": "1", "unit": "tbsp"}, {"name": "sumac", "amount": "1", "unit": "tsp"}, {"name": "dried mint", "amount": "1", "unit": "tsp"}, {"name": "olive oil"}, {"name": "lemons"}], "steps": ["Blend vegetables.", "Strain through sieve.", "Season with salt, mint, sumac, paste, lemon, olive oil.", "Rest in fridge; serve with olive oil and gluten-free bread if desired."], "links": ["https://www.instagram.com/reel/DN3M8GJ2rR2/", "https://www.instagram.com/reel/DbtH9n4C1I8/"]},
+  {"number": 73, "name": "Cherry tomato pasta sauce", "group": "Sides", "mealType": "side", "ingredients": [{"name": "cherry tomatoes"}, {"name": "olive oil"}, {"name": "onions"}, {"name": "garlic"}, {"name": "basil"}, {"name": "dairy-free parmesan"}, {"name": "GF pasta", "note": "to serve"}], "steps": ["Cook onion, garlic, cherry tomatoes in olive oil.", "Add basil and dairy-free parmesan.", "Serve with gluten-free pasta."], "links": ["https://www.instagram.com/reel/Dfj0reBRgEN/"]},
+  {"number": 74, "name": "Refrigerator quick pickles", "group": "Sides", "mealType": "side", "ingredients": [{"name": "cucumbers"}, {"name": "red onions"}, {"name": "carrots"}, {"name": "water", "amount": "1", "unit": "part"}, {"name": "white vinegar", "amount": "1", "unit": "part"}, {"name": "sugar", "amount": "1", "unit": "part"}, {"name": "salt", "amount": "1", "unit": "part"}], "steps": ["Prep vegetables.", "Make 1-1-1-1 brine.", "Pour over vegetables and refrigerate."], "notes": ["Aromatics as shown in the reel", "Check the brine in the reel: equal parts salt and water would be far too salty"], "links": ["https://www.instagram.com/reel/DdzD0oYBfcB/"]},
+  {"number": 75, "name": "Summer vegetable salad", "group": "Sides", "mealType": "side", "ingredients": [{"name": "tomatoes", "amount": "3"}, {"name": "cucumbers", "amount": "2"}, {"name": "green peppers", "amount": "2"}, {"name": "kapya peppers", "amount": "1"}, {"name": "red onions", "amount": "0.5"}, {"name": "tomato paste", "amount": "1", "unit": "tbsp"}, {"name": "olive oil", "amount": "0.5", "unit": "tea glass"}, {"name": "lemons", "amount": "1"}, {"name": "pomegranate molasses", "amount": "2", "unit": "tbsp"}, {"name": "isot", "amount": "1", "unit": "tsp"}, {"name": "chili flakes", "amount": "0.5", "unit": "tsp"}, {"name": "sumac", "amount": "1", "unit": "tsp"}], "steps": ["Chop vegetables.", "Mix tomato paste, olive oil, lemon, pomegranate molasses, spices into sauce.", "Combine and serve with gluten-free crusty bread if desired."], "links": ["https://www.instagram.com/reel/Da2_k7sKAhM/"]},
+  {"number": 76, "name": "Red cabbage chickpea salad", "group": "Sides", "mealType": "side", "servings": "2", "ingredients": [{"name": "red cabbage", "amount": "300", "unit": "g"}, {"name": "carrots", "amount": "2"}, {"name": "apples", "amount": "1"}, {"name": "chickpeas", "amount": "200", "unit": "g", "note": "cooked"}, {"name": "walnuts", "amount": "20", "unit": "g"}, {"name": "olive oil"}, {"name": "apple cider vinegar"}, {"name": "dairy-free pecorino"}, {"name": "salt"}, {"name": "black pepper"}, {"name": "thyme"}], "steps": ["Slice vegetables and apple.", "Combine with chickpeas and walnuts.", "Dress with oil, vinegar, salt, pepper, thyme, dairy-free shavings."], "links": ["https://www.instagram.com/reel/DgvTsstieyd/"]},
+  {"number": 77, "name": "Rainbow fruit salad", "group": "Sides", "mealType": "side", "ingredients": [{"name": "strawberries", "amount": "1", "unit": "lb"}, {"name": "blueberries", "amount": "0.5", "unit": "lb"}, {"name": "kiwis", "amount": "4"}, {"name": "mangoes", "amount": "2"}, {"name": "oranges", "amount": "0.5", "note": "diced"}, {"name": "pineapple", "amount": "0.5"}, {"name": "pomegranate", "amount": "2", "unit": "cups"}, {"name": "oranges", "amount": "0.5", "note": "juiced"}, {"name": "honey"}], "steps": ["Wash and chop fruit.", "Toss with orange juice and honey."], "links": ["https://www.instagram.com/reel/Dgdm2zwOfLJ/"]},
+  {"number": 79, "name": "Shirazi salad", "group": "Sides", "mealType": "side", "ingredients": [{"name": "cucumbers"}, {"name": "tomatoes"}, {"name": "red onions"}, {"name": "lemons"}, {"name": "olive oil"}], "steps": ["Chop cucumber, tomato, onion, herbs.", "Mix lemon-olive oil dressing and toss."], "notes": ["Herbs as shown in the reel"], "links": ["https://www.instagram.com/reel/Df2bGvJMtYa/"]},
+  {"number": 81, "name": "Beet and carrot salad", "group": "Sides", "mealType": "side", "ingredients": [{"name": "beets", "amount": "2"}, {"name": "carrots", "amount": "2"}, {"name": "pomegranate", "amount": "1", "unit": "small bowl"}, {"name": "walnuts", "amount": "1", "unit": "tea glass", "note": "large pieces"}, {"name": "garlic", "amount": "1", "unit": "large clove", "note": "crushed"}], "steps": ["Grate/chop beets and carrots.", "Mix with pomegranate, walnuts, garlic, herbs, dressing."], "notes": ["Herbs and dressing as shown in the reel"], "links": ["https://www.instagram.com/reel/DfUqD6qCBTD/"]},
+  {"number": 82, "name": "Blueberry chia jam", "group": "Sides", "mealType": "side", "ingredients": [{"name": "blueberries", "amount": "350", "unit": "g", "note": "fresh or frozen"}, {"name": "water", "amount": "0.333", "unit": "cup"}, {"name": "chia seeds", "amount": "2.75", "unit": "tbsp"}], "steps": ["Cook/blend blueberries with water.", "Stir in chia seeds and let thicken."], "links": ["https://www.instagram.com/reel/DeynaBlOhi8/"]},
+  {"number": 83, "name": "Raspberry chia jam", "group": "Sides", "mealType": "side", "servings": "fills 250ml jar", "cookTime": "5–10 minutes", "ingredients": [{"name": "raspberries", "amount": "350", "unit": "g"}, {"name": "chia seeds", "amount": "35", "unit": "g"}], "steps": ["Add raspberries and chia to pan.", "Stir over medium heat, squashing raspberries, until thick."], "links": ["https://www.instagram.com/reel/Dgcl8hSIWsC/"]},
+  {"number": 88, "name": "Gluten-free hamburger buns and seeded rolls", "group": "Sides", "mealType": "side", "ingredients": [{"name": "GF flour"}, {"name": "yeast"}, {"name": "water"}, {"name": "neutral oil"}, {"name": "salt"}, {"name": "sugar"}], "steps": ["Mix and knead dough.", "Shape buns and rolls.", "Proof and bake until golden."], "notes": ["Seeds as shown in the reel"], "links": ["https://www.instagram.com/reel/DftsZjWRrga/"]},
+  {"number": 89, "name": "Caramelized roasted sweet potatoes", "group": "Sides", "mealType": "side", "ingredients": [{"name": "sweet potatoes"}, {"name": "maple syrup"}, {"name": "olive oil"}, {"name": "cinnamon"}, {"name": "salt"}], "steps": ["Toss sweet potatoes with maple syrup, oil, cinnamon, salt.", "Roast until caramelized."], "links": ["https://www.instagram.com/reel/DfS-rbdtDyk/"]},
+  {"number": 90, "name": "Gluten-free focaccia", "group": "Sides", "mealType": "side", "cookTime": "overnight rise", "ingredients": [{"name": "GF flour"}, {"name": "water"}, {"name": "yeast"}, {"name": "olive oil"}, {"name": "salt"}], "steps": ["Mix dough and rise overnight.", "Dimple oiled dough, add herbs.", "Bake, slice, serve for dipping."], "notes": ["Herbs as shown in the reel"], "links": ["https://www.instagram.com/reel/DfH3Ur4OxmA/"]},
+  {"number": 91, "name": "Gluten-free pita", "group": "Sides", "mealType": "side", "ingredients": [{"name": "GF flour"}, {"name": "water"}, {"name": "yeast"}, {"name": "neutral oil"}, {"name": "salt"}], "steps": ["Mix and rest dough.", "Roll pitas.", "Cook on hot pan until puffed."], "links": ["https://www.instagram.com/reel/DecE1VSo98O/"]},
+  {"number": 92, "name": "Miso-lemon vegetable dip", "group": "Sides", "mealType": "side", "ingredients": [{"name": "GF miso"}, {"name": "lemons"}, {"name": "carrots"}, {"name": "cucumbers"}, {"name": "neutral oil"}, {"name": "water"}], "steps": ["Blend dip until creamy.", "Serve with carrot and cucumber sticks."], "links": ["https://www.instagram.com/reel/Deadb5uxTxK/"]},
+  {"number": 94, "name": "Red lentil bread", "group": "Sides", "mealType": "side", "ingredients": [{"name": "red lentils"}, {"name": "water"}, {"name": "neutral oil"}, {"name": "salt"}], "steps": ["Soak/blend lentils.", "Mix batter/dough.", "Bake until set."], "notes": ["Leavening as shown in the reel"], "links": ["https://www.instagram.com/reel/DbzLrokuM1s/"]},
+  {"number": 96, "name": "Gluten-free wraps", "group": "Sides", "mealType": "side", "ingredients": [{"name": "GF flour"}, {"name": "water"}, {"name": "neutral oil"}], "steps": ["Mix and knead dough.", "Roll wraps.", "Cook until pliable and fill."], "links": ["https://www.instagram.com/reel/Dew4BakiE_Q/"]},
+  {"number": 102, "name": "Gluten-free artisan bread", "group": "Sides", "mealType": "side", "ingredients": [{"name": "GF flour"}, {"name": "water"}, {"name": "yeast"}, {"name": "salt"}, {"name": "neutral oil"}], "steps": ["Mix dough.", "Shape and proof.", "Bake in Dutch oven and slice."], "links": ["https://www.instagram.com/reel/DdzK4gYpUNe/"]},
+  {"number": 105, "name": "Crispy potato wedges", "group": "Sides", "mealType": "side", "ingredients": [{"name": "potatoes"}, {"name": "salt"}, {"name": "neutral oil"}, {"name": "chili crunch"}, {"name": "mayo"}], "steps": ["Salt, bake, chill potato wedges.", "Pan-fry until extra crispy.", "Serve with dairy-free chili-crunch mayo."], "links": ["https://www.instagram.com/reel/DZtI0XHu7UY/"]},
+  {"number": 106, "name": "Homemade peanut butter", "group": "Sides", "mealType": "side", "ingredients": [{"name": "peanuts"}, {"name": "salt"}], "steps": ["Process roasted peanuts with salt until peanut butter forms."], "links": ["https://www.instagram.com/reel/DLBRJSxuxYv/"]},
 ];
 
-// Get meals for a specific week plan
-export const getWeekMeals = (weekPlan: WeekPlan): Meal[] => {
-  return weekPlan.meals
-    .map((assignment) => getMealById(assignment.mealId))
-    .filter((meal): meal is Meal => meal !== undefined);
+export const meals: Meal[] = recipes.map((recipe) => {
+  const mealNutrition = nutritionByNumber.get(recipe.number);
+  return {
+    ...recipe,
+    id: `meal-${recipe.number}`,
+    // Fill blank servings from the nutrition data when it has them.
+    servings: recipe.servings ?? mealNutrition?.servings,
+    nutrition: mealNutrition,
+  };
+});
+
+export const getMealByNumber = (mealNumber: number): Meal | undefined =>
+  meals.find((meal) => meal.number === mealNumber);
+
+// ===========================
+// WEEK PLAN
+// ===========================
+
+export type PlannerSlot = 'breakfast' | 'lunch' | 'dinner';
+export const PLANNER_SLOTS: PlannerSlot[] = ['breakfast', 'lunch', 'dinner'];
+
+// Which meal types can go in each slot. Soups can go in lunch or dinner.
+export const SLOT_MEAL_TYPES: Record<PlannerSlot, MealType[]> = {
+  breakfast: ['breakfast'],
+  lunch: ['lunch', 'soup'],
+  dinner: ['dinner', 'soup'],
 };
 
-// Get meal for a specific day and type within a week plan
-export const getMealForWeek = (
-  weekPlan: WeekPlan,
-  day: Day,
-  mealType: MealType
-): Meal | undefined => {
-  const assignment = weekPlan.meals.find(
-    (m) => m.day === day && m.mealType === mealType
-  );
-  return assignment ? getMealById(assignment.mealId) : undefined;
-};
+export const TOTAL_WEEK_SLOTS = DAYS.length * PLANNER_SLOTS.length;
 
-// Calculate total protein for a week plan
-export const getWeekProtein = (weekPlan: WeekPlan): number => {
-  return getWeekMeals(weekPlan).reduce((total, meal) => total + meal.protein, 0);
-};
+export const mealFitsSlot = (meal: Meal, slot: PlannerSlot): boolean =>
+  SLOT_MEAL_TYPES[slot].includes(meal.mealType);
+
+export const getMealsForSlot = (slot: PlannerSlot): Meal[] =>
+  meals.filter((meal) => mealFitsSlot(meal, slot));
+
+// The week plan itself is picked in the app and saved in the browser (see hooks/useWeekPlan.tsx).

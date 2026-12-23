@@ -11,10 +11,11 @@ import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import CloseIcon from '@mui/icons-material/Close';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
-import SignalCellularAltIcon from '@mui/icons-material/SignalCellularAlt';
+import RestaurantIcon from '@mui/icons-material/Restaurant';
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
-import { Meal, MealType, Difficulty } from '../data/meals';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import { Meal, MealType, isGroupSameAsMealType } from '../data/meals';
+import { getMealTypeColor } from '../theme';
 
 interface MealDetailModalProps {
   meal: Meal | null;
@@ -38,24 +39,10 @@ const ModalContainer = styled(Box)(({ theme }) => ({
   flexDirection: 'column',
 }));
 
-const ModalHeader = styled(Box)({
-  position: 'relative',
-});
-
-const HeroImage = styled('img')({
-  width: '100%',
-  height: 250,
-  objectFit: 'cover',
-});
-
-const CloseButton = styled(IconButton)(({ theme }) => ({
-  position: 'absolute',
-  top: theme.spacing(1),
-  right: theme.spacing(1),
-  backgroundColor: 'rgba(255, 255, 255, 0.9)',
-  '&:hover': {
-    backgroundColor: 'rgba(255, 255, 255, 1)',
-  },
+const ModalHeader = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'flex-end',
+  padding: theme.spacing(1, 1, 0, 1),
 }));
 
 const ModalContent = styled(Box)(({ theme }) => ({
@@ -64,32 +51,11 @@ const ModalContent = styled(Box)(({ theme }) => ({
   flex: 1,
 }));
 
-const MealTypeChip = styled(Chip)<{ mealtype: MealType }>(({ theme, mealtype }) => {
-  const colorMap: Record<MealType, string> = {
-    breakfast: theme.palette.breakfast.main,
-    lunch: theme.palette.lunch.main,
-    dinner: theme.palette.dinner.main,
-    snack: theme.palette.snack.main,
-  };
-  return {
-    backgroundColor: colorMap[mealtype],
-    color: '#fff',
-    fontWeight: 600,
-  };
-});
-
-const DifficultyChip = styled(Chip)<{ difficulty: Difficulty }>(({ theme, difficulty }) => {
-  const colorMap: Record<Difficulty, string> = {
-    easy: theme.palette.success.main,
-    medium: theme.palette.warning.main,
-    hard: theme.palette.error.main,
-  };
-  return {
-    backgroundColor: colorMap[difficulty],
-    color: '#fff',
-    fontWeight: 500,
-  };
-});
+const MealTypeChip = styled(Chip)<{ mealtype: MealType }>(({ theme, mealtype }) => ({
+  backgroundColor: getMealTypeColor(theme, mealtype),
+  color: '#fff',
+  fontWeight: 600,
+}));
 
 const StatBadge = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -101,11 +67,17 @@ const StatBadge = styled(Box)(({ theme }) => ({
   fontWeight: 500,
 }));
 
-const TagsContainer = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: theme.spacing(0.5),
-  marginTop: theme.spacing(2),
+const NutritionGrid = styled(Box)(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))',
+  gap: theme.spacing(1),
+}));
+
+const NutritionValue = styled(Box)(({ theme }) => ({
+  backgroundColor: theme.palette.grey[100],
+  padding: theme.spacing(1, 1.5),
+  borderRadius: theme.shape.borderRadius,
+  textAlign: 'center',
 }));
 
 const Section = styled(Box)(({ theme }) => ({
@@ -135,6 +107,18 @@ const StepNumber = styled(Box)(({ theme }) => ({
 export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) => {
   if (!meal) return null;
 
+  const { nutrition } = meal;
+
+  const nutritionValues: { label: string; value?: number; unit: string }[] = nutrition
+    ? [
+        { label: 'Calories', value: nutrition.calories, unit: 'kcal' },
+        { label: 'Protein', value: nutrition.protein, unit: 'g' },
+        { label: 'Carbs', value: nutrition.carbs, unit: 'g' },
+        { label: 'Fat', value: nutrition.fat, unit: 'g' },
+        { label: 'Fiber', value: nutrition.fiber, unit: 'g' },
+      ]
+    : [];
+
   const handleAddToGroceryList = () => {
     // In a real app, this would add items to the grocery list
     // For now, we'll just show an alert
@@ -142,65 +126,117 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      aria-labelledby="meal-detail-title"
-      aria-describedby="meal-detail-description"
-    >
+    <Modal open={open} onClose={onClose} aria-labelledby="meal-detail-title">
       <ModalContainer>
         <ModalHeader>
-          <HeroImage src={meal.image} alt={meal.name} />
-          <CloseButton onClick={onClose} size="small">
+          <IconButton onClick={onClose} size="small" aria-label="close">
             <CloseIcon />
-          </CloseButton>
+          </IconButton>
         </ModalHeader>
 
         <ModalContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
             <MealTypeChip
               label={meal.mealType.charAt(0).toUpperCase() + meal.mealType.slice(1)}
               mealtype={meal.mealType}
               size="small"
             />
-            {meal.day && (
-              <Chip label={meal.day} size="small" variant="outlined" />
-            )}
-            {meal.isBonus && (
-              <Chip label="Bonus Recipe" size="small" color="secondary" />
-            )}
+            {!isGroupSameAsMealType(meal) && <Chip label={meal.group} size="small" variant="outlined" />}
+            <Chip label={`#${meal.number}`} size="small" variant="outlined" />
           </Box>
 
-          <Typography variant="h4" component="h2" id="meal-detail-title" sx={{ fontWeight: 700, mb: 1 }}>
+          <Typography variant="h4" component="h2" id="meal-detail-title" sx={{ fontWeight: 700, mb: 2 }}>
             {meal.name}
           </Typography>
 
-          <Typography variant="body1" color="text.secondary" id="meal-detail-description" sx={{ mb: 2 }}>
-            {meal.description}
-          </Typography>
+          {(meal.servings || meal.cookTime) && (
+            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+              {meal.servings && (
+                <StatBadge>
+                  <RestaurantIcon sx={{ fontSize: 18, color: 'primary.main' }} />
+                  <span>Serves {meal.servings}</span>
+                </StatBadge>
+              )}
+              {meal.cookTime && (
+                <StatBadge>
+                  <AccessTimeIcon sx={{ fontSize: 18, color: 'primary.main' }} />
+                  <span>{meal.cookTime}</span>
+                </StatBadge>
+              )}
+            </Box>
+          )}
 
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-            <StatBadge>
-              <FitnessCenterIcon sx={{ fontSize: 18, color: 'primary.main' }} />
-              <span>{meal.protein}g protein</span>
-            </StatBadge>
-            <StatBadge>
-              <AccessTimeIcon sx={{ fontSize: 18, color: 'primary.main' }} />
-              <span>{meal.cookTime} min</span>
-            </StatBadge>
-            <DifficultyChip
-              icon={<SignalCellularAltIcon sx={{ fontSize: 16 }} />}
-              label={meal.difficulty.charAt(0).toUpperCase() + meal.difficulty.slice(1)}
-              difficulty={meal.difficulty}
-              size="small"
-            />
-          </Box>
+          {meal.links.length > 0 && (
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
+              {meal.links.map((link, index) => (
+                <Button
+                  key={link}
+                  variant="outlined"
+                  size="small"
+                  endIcon={<OpenInNewIcon />}
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {meal.links.length > 1 ? `Open reel ${index + 1}` : 'Open reel'}
+                </Button>
+              ))}
+            </Box>
+          )}
 
-          <TagsContainer>
-            {meal.tags.map((tag) => (
-              <Chip key={tag} label={tag} size="small" variant="outlined" />
-            ))}
-          </TagsContainer>
+          {nutrition && (
+            <Section>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+                <SectionTitle variant="h5" sx={{ mb: 0 }}>
+                  Nutrition
+                </SectionTitle>
+                <Chip
+                  label={nutrition.basis === 'per serving' ? 'Per serving' : 'Whole recipe'}
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                />
+                <Chip
+                  label={nutrition.source === 'estimate' ? 'Estimate' : 'From the reel'}
+                  size="small"
+                  color={nutrition.source === 'estimate' ? 'warning' : 'default'}
+                  variant={nutrition.source === 'estimate' ? 'filled' : 'outlined'}
+                />
+              </Box>
+              <NutritionGrid>
+                {nutritionValues
+                  .filter((item) => item.value !== undefined)
+                  .map((item) => (
+                    <NutritionValue key={item.label}>
+                      <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                        {item.value} {item.unit}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {item.label}
+                      </Typography>
+                    </NutritionValue>
+                  ))}
+              </NutritionGrid>
+              {nutrition.note && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  {nutrition.note}
+                </Typography>
+              )}
+            </Section>
+          )}
+
+          {meal.notes && meal.notes.length > 0 && (
+            <Section>
+              <SectionTitle variant="h5">Notes</SectionTitle>
+              <List dense>
+                {meal.notes.map((note, index) => (
+                  <ListItem key={index} sx={{ py: 0.25 }}>
+                    <ListItemText primary={<Typography variant="body2">• {note}</Typography>} />
+                  </ListItem>
+                ))}
+              </List>
+            </Section>
+          )}
 
           <Section>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -215,17 +251,27 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
               </Button>
             </Box>
             <List dense>
-              {meal.ingredients.map((ingredient, index) => (
-                <ListItem key={index} sx={{ py: 0.5 }}>
-                  <ListItemText
-                    primary={
-                      <Typography variant="body2">
-                        <strong>{ingredient.amount} {ingredient.unit}</strong> {ingredient.name}
-                      </Typography>
-                    }
-                  />
-                </ListItem>
-              ))}
+              {meal.ingredients.map((ingredient, index) => {
+                const quantity = [ingredient.amount, ingredient.unit].filter(Boolean).join(' ');
+                return (
+                  <ListItem key={index} sx={{ py: 0.5 }}>
+                    <ListItemText
+                      primary={
+                        <Typography variant="body2">
+                          {quantity && <strong>{quantity} </strong>}
+                          {ingredient.name}
+                          {ingredient.note && (
+                            <Box component="span" sx={{ color: 'text.secondary' }}>
+                              {' '}
+                              ({ingredient.note})
+                            </Box>
+                          )}
+                        </Typography>
+                      }
+                    />
+                  </ListItem>
+                );
+              })}
             </List>
           </Section>
 
@@ -233,14 +279,20 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
 
           <Section>
             <SectionTitle variant="h5">Instructions</SectionTitle>
-            <List>
-              {meal.steps.map((step, index) => (
-                <ListItem key={index} sx={{ alignItems: 'flex-start', gap: 2, py: 1 }}>
-                  <StepNumber>{index + 1}</StepNumber>
-                  <ListItemText primary={step} />
-                </ListItem>
-              ))}
-            </List>
+            {meal.steps.length > 0 ? (
+              <List>
+                {meal.steps.map((step, index) => (
+                  <ListItem key={index} sx={{ alignItems: 'flex-start', gap: 2, py: 1 }}>
+                    <StepNumber>{index + 1}</StepNumber>
+                    <ListItemText primary={step} />
+                  </ListItem>
+                ))}
+              </List>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No steps yet. Check the reel.
+              </Typography>
+            )}
           </Section>
         </ModalContent>
       </ModalContainer>

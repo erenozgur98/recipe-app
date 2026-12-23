@@ -1,17 +1,20 @@
-import { createTheme } from '@mui/material/styles';
+import { createTheme, Theme } from '@mui/material/styles';
+import type { MealType } from './data/meals';
 
 declare module '@mui/material/styles' {
   interface Palette {
     breakfast: Palette['primary'];
     lunch: Palette['primary'];
     dinner: Palette['primary'];
-    snack: Palette['primary'];
+    soup: Palette['primary'];
+    side: Palette['primary'];
   }
   interface PaletteOptions {
     breakfast?: PaletteOptions['primary'];
     lunch?: PaletteOptions['primary'];
     dinner?: PaletteOptions['primary'];
-    snack?: PaletteOptions['primary'];
+    soup?: PaletteOptions['primary'];
+    side?: PaletteOptions['primary'];
   }
 }
 
@@ -20,7 +23,8 @@ declare module '@mui/material/Chip' {
     breakfast: true;
     lunch: true;
     dinner: true;
-    snack: true;
+    soup: true;
+    side: true;
   }
 }
 
@@ -56,10 +60,16 @@ const theme = createTheme({
       dark: '#8E24AA',
       contrastText: '#ffffff',
     },
-    snack: {
+    soup: {
       main: '#FF7043',
       light: '#FF8A65',
       dark: '#F4511E',
+      contrastText: '#ffffff',
+    },
+    side: {
+      main: '#26A69A',
+      light: '#4DB6AC',
+      dark: '#00897B',
       contrastText: '#ffffff',
     },
     background: {
@@ -169,5 +179,7 @@ const theme = createTheme({
     },
   },
 });
+
+export const getMealTypeColor = (t: Theme, mealType: MealType): string => t.palette[mealType].main;
 
 export default theme;

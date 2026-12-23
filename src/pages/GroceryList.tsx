@@ -24,7 +24,9 @@ import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { useGroceryList } from '../hooks/useGroceryList';
+import { useNavigate } from 'react-router-dom';
+import { useGroceryList, GroceryView } from '../hooks/useGroceryList';
+import { GROCERY_CATEGORIES } from '../data/grocery';
 
 const PageContainer = styled(Box)(({ theme }) => ({
   padding: theme.spacing(3),
@@ -100,6 +102,8 @@ const EmptyState = styled(Box)(({ theme }) => ({
 }));
 
 export const GroceryList = () => {
+  const navigate = useNavigate();
+  const [view, setView] = useState<GroceryView>('week');
   const {
     groupedItems,
     toggleItem,
@@ -108,11 +112,15 @@ export const GroceryList = () => {
     totalItems,
     checkedCount,
     remainingCount,
-  } = useGroceryList();
+    plannedMealCount,
+  } = useGroceryList(view);
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
-    () => new Set(groupedItems.map((g) => g.category))
+    () => new Set(GROCERY_CATEGORIES)
   );
+
+  const allExpanded = groupedItems.every((g) => expandedCategories.has(g.category));
+  const noneExpanded = groupedItems.every((g) => !expandedCategories.has(g.category));
 
   const toggleCategory = (category: string) => {
     setExpandedCategories((prev) => {
@@ -127,11 +135,15 @@ export const GroceryList = () => {
   };
 
   const expandAll = () => {
-    setExpandedCategories(new Set(groupedItems.map((g) => g.category)));
+    setExpandedCategories((prev) => new Set([...Array.from(prev), ...groupedItems.map((g) => g.category)]));
   };
 
   const collapseAll = () => {
-    setExpandedCategories(new Set());
+    setExpandedCategories((prev) => {
+      const next = new Set(prev);
+      groupedItems.forEach((g) => next.delete(g.category));
+      return next;
+    });
   };
 
   const progress = totalItems > 0 ? Math.round((checkedCount / totalItems) * 100) : 0;
@@ -145,9 +157,23 @@ export const GroceryList = () => {
             Grocery List
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-            All ingredients for your weekly meal plan, organized by category
+            {view === 'week'
+              ? 'Ingredients for the meals in your week, organized by category'
+              : 'The full grocery list, organized by category'}
           </Typography>
         </Box>
+        <ToggleButtonGroup
+          value={view}
+          exclusive
+          onChange={(_, newView: GroceryView | null) => {
+            if (newView) setView(newView);
+          }}
+          size="small"
+          color="primary"
+        >
+          <ToggleButton value="week">This week</ToggleButton>
+          <ToggleButton value="all">Full list</ToggleButton>
+        </ToggleButtonGroup>
       </Header>
 
       <Box sx={{ mb: 3 }}>
@@ -193,7 +219,7 @@ export const GroceryList = () => {
         </ButtonGroup>
 
         <ToggleButtonGroup
-          value={expandedCategories.size === groupedItems.length ? 'expanded' : expandedCategories.size === 0 ? 'collapsed' : 'partial'}
+          value={allExpanded ? 'expanded' : noneExpanded ? 'collapsed' : 'partial'}
           exclusive
           onChange={(_, newValue) => {
             if (newValue === 'expanded') expandAll();
@@ -216,8 +242,27 @@ export const GroceryList = () => {
       {groupedItems.length === 0 ? (
         <EmptyState>
           <ShoppingCartIcon sx={{ fontSize: 64, mb: 2, opacity: 0.3 }} />
-          <Typography variant="h6">No items in your grocery list</Typography>
-          <Typography variant="body2">Add meals to your plan to populate the grocery list</Typography>
+          {view === 'week' && plannedMealCount === 0 ? (
+            <>
+              <Typography variant="h6">No meals planned yet</Typography>
+              <Typography variant="body2" sx={{ mb: 2 }}>
+                Pick meals for your week to see what to buy.
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <Button variant="contained" onClick={() => navigate('/')}>
+                  Plan your week
+                </Button>
+                <Button variant="outlined" onClick={() => setView('all')}>
+                  Show full list
+                </Button>
+              </Box>
+            </>
+          ) : (
+            <>
+              <Typography variant="h6">No items in your grocery list</Typography>
+              <Typography variant="body2">The grocery list is empty</Typography>
+            </>
+          )}
         </EmptyState>
       ) : (
         groupedItems.map((group) => {
@@ -271,18 +316,13 @@ export const GroceryList = () => {
                           </ListItemIcon>
                           <ItemText
                             checked={item.checked}
-                            primary={
-                              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span>{item.name}</span>
-                                <Typography
-                                  component="span"
-                                  variant="body2"
-                                  color="text.secondary"
-                                  sx={{ fontWeight: 500 }}
-                                >
-                                  {item.amount} {item.unit}
-                                </Typography>
-                              </Box>
+                            primary={item.name}
+                            secondary={
+                              item.uses.length > 0
+                                ? item.uses
+                                    .map((use) => (use.quantity ? `${use.quantity} (${use.mealName})` : use.mealName))
+                                    .join(' · ')
+                                : undefined
                             }
                           />
                         </ListItemButton>

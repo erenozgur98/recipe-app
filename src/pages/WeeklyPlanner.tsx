@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { styled } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -6,27 +6,23 @@ import Tooltip from '@mui/material/Tooltip';
 import Badge from '@mui/material/Badge';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
+import ButtonBase from '@mui/material/ButtonBase';
+import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import AddIcon from '@mui/icons-material/Add';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Button from '@mui/material/Button';
 import Grid from '@mui/material/Grid';
-import {
-  weekPlans,
-  DAYS,
-  Meal,
-  Day,
-  MealType,
-  WeekPlan,
-  getMealForWeek,
-  getWeekProtein,
-} from '../data/meals';
+import { DAYS, Day, Meal, PlannerSlot, PLANNER_SLOTS, TOTAL_WEEK_SLOTS } from '../data/meals';
 import { MealCard } from '../components/MealCard';
 import { MealDetailModal } from '../components/MealDetailModal';
-
-const PLANNER_MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner'];
+import { MealPickerDialog } from '../components/MealPickerDialog';
+import { useWeekPlan } from '../hooks/useWeekPlan';
+import { getMealTypeColor } from '../theme';
 
 const PageContainer = styled(Box)(({ theme }) => ({
   padding: theme.spacing(3),
@@ -104,16 +100,10 @@ const DayHeader = styled(Box)(({ theme }) => ({
   fontSize: '0.875rem',
 }));
 
-const MealTypeLabel = styled(Box)<{ mealtype: MealType }>(({ theme, mealtype }) => {
-  const colorMap: Record<MealType, string> = {
-    breakfast: theme.palette.breakfast.main,
-    lunch: theme.palette.lunch.main,
-    dinner: theme.palette.dinner.main,
-    snack: theme.palette.snack.main,
-  };
+const MealTypeLabel = styled(Box)<{ mealtype: PlannerSlot }>(({ theme, mealtype }) => {
   return {
     padding: theme.spacing(1.5),
-    backgroundColor: colorMap[mealtype],
+    backgroundColor: getMealTypeColor(theme, mealtype),
     color: '#fff',
     borderRadius: theme.shape.borderRadius,
     textAlign: 'center',
@@ -146,18 +136,37 @@ const EmptyHeader = styled(Box)({
   // Empty cell for the top-left corner
 });
 
+const EmptySlot = styled(ButtonBase)(({ theme }) => ({
+  width: '100%',
+  height: '100%',
+  minHeight: 120,
+  border: `2px dashed ${theme.palette.grey[300]}`,
+  borderRadius: theme.shape.borderRadius,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: theme.spacing(0.5),
+  color: theme.palette.text.disabled,
+  fontSize: '0.8rem',
+  padding: theme.spacing(1),
+  transition: 'border-color 0.2s ease, color 0.2s ease',
+  '&:hover': {
+    borderColor: theme.palette.primary.main,
+    color: theme.palette.primary.main,
+  },
+}));
+
+const SlotActions = styled(Box)({
+  display: 'flex',
+  justifyContent: 'flex-end',
+});
+
 export const WeeklyPlanner = () => {
-  const [selectedWeek, setSelectedWeek] = useState<WeekPlan | null>(null);
+  const { getMeal, setMeal, removeMeal, filledSlots, weekProtein } = useWeekPlan();
+  const [showWeek, setShowWeek] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-
-  const handleWeekSelect = (week: WeekPlan) => {
-    setSelectedWeek(week);
-  };
-
-  const handleBackToWeeks = () => {
-    setSelectedWeek(null);
-  };
+  const [pickerTarget, setPickerTarget] = useState<{ day: Day; slot: PlannerSlot } | null>(null);
 
   const handleMealClick = (meal: Meal) => {
     setSelectedMeal(meal);
@@ -169,8 +178,59 @@ export const WeeklyPlanner = () => {
     setSelectedMeal(null);
   };
 
+  const openPicker = (day: Day, slot: PlannerSlot) => {
+    setPickerTarget({ day, slot });
+  };
+
+  const closePicker = () => {
+    setPickerTarget(null);
+  };
+
+  const handlePick = (mealNumber: number) => {
+    if (pickerTarget) {
+      setMeal(pickerTarget.day, pickerTarget.slot, mealNumber);
+    }
+    setPickerTarget(null);
+  };
+
+  const renderSlot = (day: Day, slot: PlannerSlot) => {
+    const meal = getMeal(day, slot);
+    if (!meal) {
+      return (
+        <EmptySlot onClick={() => openPicker(day, slot)} aria-label={`Add ${slot} for ${day}`}>
+          <AddIcon sx={{ fontSize: 18 }} />
+          Add {slot}
+        </EmptySlot>
+      );
+    }
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <Box sx={{ flexGrow: 1 }}>
+          <MealCard meal={meal} onClick={() => handleMealClick(meal)} compact />
+        </Box>
+        <SlotActions>
+          <Tooltip title="Change" arrow>
+            <IconButton size="small" onClick={() => openPicker(day, slot)} aria-label={`Change ${slot} for ${day}`}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Remove" arrow>
+            <IconButton
+              size="small"
+              color="error"
+              onClick={() => removeMeal(day, slot)}
+              aria-label={`Remove ${slot} for ${day}`}
+            >
+              <DeleteOutlineIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </SlotActions>
+      </Box>
+    );
+  };
+
   // Week Selection View
-  if (!selectedWeek) {
+  if (!showWeek) {
     return (
       <PageContainer>
         <Header>
@@ -180,62 +240,43 @@ export const WeeklyPlanner = () => {
               Weekly Meal Plans
             </Typography>
             <Typography variant="body1" color="text.secondary">
-              Choose a week to view your GF/DF/EF meal plan
+              Choose a week to view your meal plan
             </Typography>
           </Box>
         </Header>
 
         <WeekSelectorContainer>
           <Grid container spacing={3}>
-            {weekPlans.map((week) => {
-              const totalProtein = getWeekProtein(week);
-              return (
-                <Grid item xs={12} sm={6} md={3} key={week.id}>
-                  <WeekCard>
-                    <CardActionArea
-                      onClick={() => handleWeekSelect(week)}
-                      sx={{ height: '100%' }}
-                    >
-                      <WeekCardContent>
-                        <WeekNumber>
-                          <CalendarMonthIcon color="primary" />
-                          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                            {week.name.split(':')[0]}
-                          </Typography>
-                        </WeekNumber>
-                        <Typography
-                          variant="subtitle1"
-                          sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}
-                        >
-                          {week.name.split(':')[1]}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ mb: 2, flexGrow: 1 }}
-                        >
-                          {week.description}
-                        </Typography>
-                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                          <Chip
-                            icon={<FitnessCenterIcon />}
-                            label={`${totalProtein}g protein`}
-                            size="small"
-                            color="primary"
-                            variant="outlined"
-                          />
-                          <Chip
-                            label="21 meals"
-                            size="small"
-                            variant="outlined"
-                          />
-                        </Box>
-                      </WeekCardContent>
-                    </CardActionArea>
-                  </WeekCard>
-                </Grid>
-              );
-            })}
+            <Grid item xs={12} sm={6} md={3}>
+              <WeekCard>
+                <CardActionArea onClick={() => setShowWeek(true)} sx={{ height: '100%' }}>
+                  <WeekCardContent>
+                    <WeekNumber>
+                      <CalendarMonthIcon color="primary" />
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                        Week 1
+                      </Typography>
+                    </WeekNumber>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}>
+                      Your plan
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2, flexGrow: 1 }}>
+                      {filledSlots === 0 ? 'No meals picked yet' : 'Click to view or change your meals'}
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      <Chip
+                        icon={<FitnessCenterIcon />}
+                        label={`${weekProtein}g protein`}
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                      />
+                      <Chip label={`${filledSlots}/${TOTAL_WEEK_SLOTS} meals`} size="small" variant="outlined" />
+                    </Box>
+                  </WeekCardContent>
+                </CardActionArea>
+              </WeekCard>
+            </Grid>
           </Grid>
         </WeekSelectorContainer>
 
@@ -244,10 +285,9 @@ export const WeeklyPlanner = () => {
             About These Meal Plans
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Each week features 21 meals (breakfast, lunch, and dinner for 7 days) that are 100%
-            gluten-free, dairy-free, and egg-free. Meals are designed to be nutritious,
-            delicious, and easy to prepare. Choose a week based on your preferences -
-            whether you want quick meals, high protein, or global flavors!
+            Each week has 21 slots: breakfast, lunch, and dinner for 7 days. Click an empty slot
+            to pick a meal. Soups can go in a lunch or dinner slot. Your picks are saved in this
+            browser. The weekly protein total only counts meals with per-serving protein numbers.
           </Typography>
         </Box>
       </PageContainer>
@@ -255,35 +295,37 @@ export const WeeklyPlanner = () => {
   }
 
   // Week Plan Detail View
-  const totalProtein = getWeekProtein(selectedWeek);
-
   return (
     <PageContainer>
       <Header>
         <Box>
-          <Button
-            startIcon={<ArrowBackIcon />}
-            onClick={handleBackToWeeks}
-            sx={{ mb: 1 }}
-          >
+          <Button startIcon={<ArrowBackIcon />} onClick={() => setShowWeek(false)} sx={{ mb: 1 }}>
             Back to All Weeks
           </Button>
           <Typography variant="h3" component="h1" sx={{ fontWeight: 700 }}>
-            {selectedWeek.name}
+            Week 1: Your plan
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            {selectedWeek.description}
+            {filledSlots}/{TOTAL_WEEK_SLOTS} meals planned
           </Typography>
         </Box>
-        <Tooltip title="Total protein for the entire week" arrow>
+        <Tooltip title="Total protein for the week, from meals with per-serving numbers only" arrow>
           <Badge badgeContent="Weekly" color="secondary" sx={{ '& .MuiBadge-badge': { top: -5, right: -10 } }}>
             <ProteinBadge>
               <FitnessCenterIcon />
-              <span>{totalProtein}g Protein</span>
+              <span>{weekProtein}g Protein</span>
             </ProteinBadge>
           </Badge>
         </Tooltip>
       </Header>
+
+      {filledSlots === 0 && (
+        <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.100', borderRadius: 2 }}>
+          <Typography variant="body2" color="text.secondary">
+            No meals planned for this week yet. Click an empty slot to pick a meal.
+          </Typography>
+        </Box>
+      )}
 
       {/* Mobile View - Stacked Layout */}
       <Box sx={{ display: { xs: 'block', md: 'none' } }}>
@@ -293,14 +335,11 @@ export const WeeklyPlanner = () => {
               {day}
             </Typography>
             <Grid container spacing={2}>
-              {PLANNER_MEAL_TYPES.map((mealType) => {
-                const meal = getMealForWeek(selectedWeek, day, mealType);
-                return meal ? (
-                  <Grid item xs={12} sm={4} key={mealType}>
-                    <MealCard meal={meal} onClick={() => handleMealClick(meal)} compact />
-                  </Grid>
-                ) : null;
-              })}
+              {PLANNER_SLOTS.map((slot) => (
+                <Grid item xs={12} sm={4} key={slot}>
+                  {renderSlot(day, slot)}
+                </Grid>
+              ))}
             </Grid>
           </Box>
         ))}
@@ -316,34 +355,26 @@ export const WeeklyPlanner = () => {
           ))}
 
           {/* Meal Rows */}
-          {PLANNER_MEAL_TYPES.map((mealType) => (
-            <>
-              <MealTypeLabel key={`label-${mealType}`} mealtype={mealType}>
-                {mealType.charAt(0).toUpperCase() + mealType.slice(1)}
-              </MealTypeLabel>
-              {DAYS.map((day) => {
-                const meal = getMealForWeek(selectedWeek, day, mealType);
-                return (
-                  <MealCell key={`${day}-${mealType}`}>
-                    {meal && (
-                      <MealCard
-                        meal={meal}
-                        onClick={() => handleMealClick(meal)}
-                        compact
-                      />
-                    )}
-                  </MealCell>
-                );
-              })}
-            </>
+          {PLANNER_SLOTS.map((slot) => (
+            <Fragment key={slot}>
+              <MealTypeLabel mealtype={slot}>{slot.charAt(0).toUpperCase() + slot.slice(1)}</MealTypeLabel>
+              {DAYS.map((day) => (
+                <MealCell key={`${day}-${slot}`}>{renderSlot(day, slot)}</MealCell>
+              ))}
+            </Fragment>
           ))}
         </PlannerGrid>
       </Box>
 
-      <MealDetailModal
-        meal={selectedMeal}
-        open={modalOpen}
-        onClose={handleCloseModal}
+      <MealDetailModal meal={selectedMeal} open={modalOpen} onClose={handleCloseModal} />
+
+      <MealPickerDialog
+        open={pickerTarget !== null}
+        day={pickerTarget?.day ?? null}
+        slot={pickerTarget?.slot ?? null}
+        currentMealNumber={pickerTarget ? getMeal(pickerTarget.day, pickerTarget.slot)?.number : undefined}
+        onPick={handlePick}
+        onClose={closePicker}
       />
     </PageContainer>
   );

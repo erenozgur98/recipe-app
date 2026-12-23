@@ -1,153 +1,92 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { weeklyMeals, Ingredient, IngredientCategory } from '../data/meals';
+import { GROCERY_LIST, GROCERY_CATEGORIES, GroceryCategory, GroceryItemName } from '../data/grocery';
+import { Meal } from '../data/meals';
+import { useWeekPlan } from './useWeekPlan';
 
-const STORAGE_KEY = 'weekly-eats-checked-items';
+// New key so checkmarks from the old meal list don't carry over.
+const STORAGE_KEY = 'weekly-eats-grocery-checked-v2';
+
+export type GroceryView = 'week' | 'all';
+
+/** One planned meal that uses a grocery item, with that recipe's amounts (blank if the reel gave none). */
+export interface GroceryItemUse {
+  mealNumber: number;
+  mealName: string;
+  quantity: string;
+}
 
 export interface GroceryItem {
-  id: string;
-  name: string;
-  amount: string;
-  unit: string;
-  category: IngredientCategory;
+  id: GroceryItemName;
+  name: GroceryItemName;
+  category: GroceryCategory;
   checked: boolean;
+  /** Only filled in the week view. */
+  uses: GroceryItemUse[];
 }
 
 export interface GroupedGroceryItems {
-  category: IngredientCategory;
+  category: GroceryCategory;
   items: GroceryItem[];
 }
 
-const CATEGORY_ORDER: IngredientCategory[] = [
-  'Meat & Seafood',
-  'Produce (Veg)',
-  'Produce (Fruit)',
-  'Grains & GF Staples',
-  'Canned & Dried',
-  'Plant Proteins & Seeds',
-  'Condiments & Oils',
-  'Spices & Pantry',
-  'Dairy Alternatives',
-];
-
-const normalizeIngredientName = (name: string): string => {
-  return name.toLowerCase().trim();
-};
-
-const createIngredientId = (ingredient: Ingredient): string => {
-  return `${normalizeIngredientName(ingredient.name)}-${ingredient.unit}`;
-};
-
-const consolidateIngredients = (ingredients: Ingredient[]): Map<string, Ingredient & { combinedAmount: string }> => {
-  const consolidated = new Map<string, Ingredient & { combinedAmount: string }>();
-
-  ingredients.forEach((ingredient) => {
-    const id = createIngredientId(ingredient);
-    const existing = consolidated.get(id);
-
-    if (existing) {
-      // Try to add amounts if they're numeric
-      const existingNum = parseFloat(existing.amount.replace(/[^\d.\/]/g, ''));
-      const newNum = parseFloat(ingredient.amount.replace(/[^\d.\/]/g, ''));
-
-      if (!isNaN(existingNum) && !isNaN(newNum)) {
-        // Handle fractions like "1/2"
-        const evalFraction = (str: string): number => {
-          if (str.includes('/')) {
-            const [num, denom] = str.split('/').map(Number);
-            return num / denom;
-          }
-          return parseFloat(str);
-        };
-
-        const total = evalFraction(existing.amount) + evalFraction(ingredient.amount);
-
-        // Format the total nicely
-        let formattedTotal: string;
-        if (total === Math.floor(total)) {
-          formattedTotal = String(total);
-        } else if (total < 1) {
-          // Keep as fraction if less than 1
-          const fractionMap: Record<number, string> = {
-            0.25: '1/4',
-            0.33: '1/3',
-            0.5: '1/2',
-            0.67: '2/3',
-            0.75: '3/4',
-          };
-          const closest = Object.keys(fractionMap)
-            .map(Number)
-            .reduce((a, b) => (Math.abs(b - total) < Math.abs(a - total) ? b : a));
-          formattedTotal = fractionMap[closest] || total.toFixed(1);
-        } else {
-          formattedTotal = total.toFixed(1).replace(/\.0$/, '');
-        }
-
-        consolidated.set(id, {
-          ...existing,
-          combinedAmount: formattedTotal,
-        });
-      } else {
-        // Can't add, just keep the first one with a note
-        consolidated.set(id, {
-          ...existing,
-          combinedAmount: `${existing.combinedAmount} + ${ingredient.amount}`,
-        });
-      }
-    } else {
-      consolidated.set(id, {
-        ...ingredient,
-        combinedAmount: ingredient.amount,
-      });
-    }
+// For each grocery item, which planned meals use it and how much. Each meal counts once.
+const getWeekUses = (plannedMeals: Meal[]): Map<string, GroceryItemUse[]> => {
+  const uses = new Map<string, GroceryItemUse[]>();
+  plannedMeals.forEach((meal) => {
+    const quantitiesByItem = new Map<string, string[]>();
+    meal.ingredients.forEach((ingredient) => {
+      if (ingredient.name === 'water') return;
+      const quantities = quantitiesByItem.get(ingredient.name) ?? [];
+      const quantity = [ingredient.amount, ingredient.unit].filter(Boolean).join(' ');
+      if (quantity) quantities.push(quantity);
+      quantitiesByItem.set(ingredient.name, quantities);
+    });
+    quantitiesByItem.forEach((quantities, itemName) => {
+      const list = uses.get(itemName) ?? [];
+      list.push({ mealNumber: meal.number, mealName: meal.name, quantity: quantities.join(' + ') });
+      uses.set(itemName, list);
+    });
   });
-
-  return consolidated;
+  return uses;
 };
 
-export const useGroceryList = () => {
+export const useGroceryList = (view: GroceryView) => {
+  const { plannedMeals } = useWeekPlan();
+
   const [checkedItems, setCheckedItems] = useState<Set<string>>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? new Set(JSON.parse(stored)) : new Set();
+      return stored ? new Set<string>(JSON.parse(stored)) : new Set<string>();
     } catch {
-      return new Set();
+      return new Set<string>();
     }
   });
 
-  // Persist to localStorage whenever checked items change
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(checkedItems)));
   }, [checkedItems]);
 
-  // Consolidate all ingredients from weekly meals
-  const groceryItems: GroceryItem[] = useMemo(() => {
-    const allIngredients = weeklyMeals.flatMap((meal) => meal.ingredients);
-    const consolidated = consolidateIngredients(allIngredients);
+  const weekUses = useMemo(() => getWeekUses(plannedMeals), [plannedMeals]);
 
-    return Array.from(consolidated.entries()).map(([id, ingredient]) => ({
-      id,
-      name: ingredient.name,
-      amount: ingredient.combinedAmount,
-      unit: ingredient.unit,
-      category: ingredient.category,
-      checked: checkedItems.has(id),
-    }));
-  }, [checkedItems]);
+  // Grocery items in the list's order, grouped by heading. The week view keeps only items the planned meals use.
+  const groupedItems: GroupedGroceryItems[] = useMemo(
+    () =>
+      GROCERY_CATEGORIES.map((category) => ({
+        category,
+        items: (GROCERY_LIST[category] as readonly GroceryItemName[])
+          .filter((name) => view === 'all' || weekUses.has(name))
+          .map((name) => ({
+            id: name,
+            name,
+            category,
+            checked: checkedItems.has(name),
+            uses: view === 'week' ? weekUses.get(name) ?? [] : [],
+          })),
+      })).filter((group) => group.items.length > 0),
+    [checkedItems, view, weekUses]
+  );
 
-  // Group items by category
-  const groupedItems: GroupedGroceryItems[] = useMemo(() => {
-    const groups = new Map<IngredientCategory, GroceryItem[]>();
-
-    groceryItems.forEach((item) => {
-      const existing = groups.get(item.category) || [];
-      groups.set(item.category, [...existing, item]);
-    });
-
-    return CATEGORY_ORDER.filter((category) => groups.has(category)).map((category) => ({
-      category,
-      items: groups.get(category)!.sort((a, b) => a.name.localeCompare(b.name)),
-    }));
-  }, [groceryItems]);
+  const groceryItems = useMemo(() => groupedItems.flatMap((group) => group.items), [groupedItems]);
 
   const toggleItem = useCallback((itemId: string) => {
     setCheckedItems((prev) => {
@@ -170,8 +109,7 @@ export const useGroceryList = () => {
   }, []);
 
   const checkAll = useCallback(() => {
-    const allIds = groceryItems.map((item) => item.id);
-    setCheckedItems(new Set(allIds));
+    setCheckedItems((prev) => new Set([...Array.from(prev), ...groceryItems.map((item) => item.id)]));
   }, [groceryItems]);
 
   const totalItems = groceryItems.length;
@@ -188,5 +126,6 @@ export const useGroceryList = () => {
     totalItems,
     checkedCount,
     remainingCount,
+    plannedMealCount: plannedMeals.length,
   };
 };

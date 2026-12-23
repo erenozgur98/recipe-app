@@ -12,12 +12,11 @@ import Grid from '@mui/material/Grid';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import SortIcon from '@mui/icons-material/Sort';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
-import StarIcon from '@mui/icons-material/Star';
-import { meals, DAYS, MEAL_TYPES, getAllTags, Meal, Day, MealType } from '../data/meals';
+import { meals, MEAL_TYPES, MEAL_GROUPS, Meal, MealType, MealGroup } from '../data/meals';
 import { MealCard } from '../components/MealCard';
 import { MealDetailModal } from '../components/MealDetailModal';
 
-type SortOption = 'protein-high' | 'protein-low' | 'time-fast' | 'time-slow' | 'difficulty';
+type SortOption = 'protein-high' | 'protein-low';
 
 const PageContainer = styled(Box)(({ theme }) => ({
   padding: theme.spacing(3),
@@ -45,15 +44,8 @@ const FilterSection = styled(Box)(({ theme }) => ({
   flexWrap: 'wrap',
 }));
 
-const TagChipsContainer = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: theme.spacing(0.5),
-  maxWidth: 500,
-}));
-
 const StyledSelect = styled(FormControl)(({ theme }) => ({
-  minWidth: 150,
+  minWidth: 180,
   '& .MuiOutlinedInput-root': {
     borderRadius: theme.shape.borderRadius,
   },
@@ -68,70 +60,42 @@ const ResultsInfo = styled(Box)(({ theme }) => ({
   gap: theme.spacing(1),
 }));
 
-const BonusSection = styled(Box)(({ theme }) => ({
-  marginTop: theme.spacing(4),
-  padding: theme.spacing(3),
-  backgroundColor: theme.palette.secondary.light + '15',
-  borderRadius: theme.shape.borderRadius * 2,
-  border: `2px dashed ${theme.palette.secondary.main}`,
-}));
+// Per-serving numbers first, then whole-recipe numbers, then meals with no number.
+const proteinTier = (meal: Meal): number => {
+  if (!meal.nutrition) return 2;
+  return meal.nutrition.basis === 'per serving' ? 0 : 1;
+};
 
-const BonusHeader = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  marginBottom: theme.spacing(2),
-}));
+const compareProtein = (a: Meal, b: Meal, direction: 1 | -1): number => {
+  const tierDiff = proteinTier(a) - proteinTier(b);
+  if (tierDiff !== 0) return tierDiff;
+  const pa = a.nutrition?.protein ?? 0;
+  const pb = b.nutrition?.protein ?? 0;
+  return (pa - pb) * direction || a.number - b.number;
+};
 
 export const RecipesBrowser = () => {
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [dayFilter, setDayFilter] = useState<Day | 'all'>('all');
+  const [groupFilter, setGroupFilter] = useState<MealGroup | 'all'>('all');
   const [mealTypeFilter, setMealTypeFilter] = useState<MealType | 'all'>('all');
-  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('protein-high');
 
-  const allTags = getAllTags();
-
   const filteredMeals = useMemo(() => {
-    let result = meals.filter((meal) => !meal.isBonus);
+    let result = [...meals];
 
-    if (dayFilter !== 'all') {
-      result = result.filter((meal) => meal.day === dayFilter);
+    if (groupFilter !== 'all') {
+      result = result.filter((meal) => meal.group === groupFilter);
     }
 
     if (mealTypeFilter !== 'all') {
       result = result.filter((meal) => meal.mealType === mealTypeFilter);
     }
 
-    if (tagFilter) {
-      result = result.filter((meal) => meal.tags.includes(tagFilter));
-    }
-
-    // Sort
-    switch (sortBy) {
-      case 'protein-high':
-        result.sort((a, b) => b.protein - a.protein);
-        break;
-      case 'protein-low':
-        result.sort((a, b) => a.protein - b.protein);
-        break;
-      case 'time-fast':
-        result.sort((a, b) => a.cookTime - b.cookTime);
-        break;
-      case 'time-slow':
-        result.sort((a, b) => b.cookTime - a.cookTime);
-        break;
-      case 'difficulty':
-        const difficultyOrder = { easy: 0, medium: 1, hard: 2 };
-        result.sort((a, b) => difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty]);
-        break;
-    }
+    result.sort((a, b) => compareProtein(a, b, sortBy === 'protein-high' ? -1 : 1));
 
     return result;
-  }, [dayFilter, mealTypeFilter, tagFilter, sortBy]);
-
-  const bonusRecipes = meals.filter((meal) => meal.isBonus);
+  }, [groupFilter, mealTypeFilter, sortBy]);
 
   const handleMealClick = (meal: Meal) => {
     setSelectedMeal(meal);
@@ -143,8 +107,8 @@ export const RecipesBrowser = () => {
     setSelectedMeal(null);
   };
 
-  const handleDayChange = (event: SelectChangeEvent) => {
-    setDayFilter(event.target.value as Day | 'all');
+  const handleGroupChange = (event: SelectChangeEvent) => {
+    setGroupFilter(event.target.value as MealGroup | 'all');
   };
 
   const handleMealTypeChange = (event: SelectChangeEvent) => {
@@ -155,17 +119,12 @@ export const RecipesBrowser = () => {
     setSortBy(event.target.value as SortOption);
   };
 
-  const handleTagClick = (tag: string) => {
-    setTagFilter(tagFilter === tag ? null : tag);
-  };
-
   const clearFilters = () => {
-    setDayFilter('all');
+    setGroupFilter('all');
     setMealTypeFilter('all');
-    setTagFilter(null);
   };
 
-  const hasActiveFilters = dayFilter !== 'all' || mealTypeFilter !== 'all' || tagFilter !== null;
+  const hasActiveFilters = groupFilter !== 'all' || mealTypeFilter !== 'all';
 
   return (
     <PageContainer>
@@ -175,7 +134,7 @@ export const RecipesBrowser = () => {
           All Recipes
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-          Browse, filter, and discover all recipes in your meal plan
+          Browse and filter all recipes
         </Typography>
       </Header>
 
@@ -183,12 +142,12 @@ export const RecipesBrowser = () => {
         <FilterSection>
           <FilterListIcon color="action" />
           <StyledSelect size="small">
-            <InputLabel>Day</InputLabel>
-            <Select value={dayFilter} label="Day" onChange={handleDayChange}>
-              <MenuItem value="all">All Days</MenuItem>
-              {DAYS.map((day) => (
-                <MenuItem key={day} value={day}>
-                  {day}
+            <InputLabel>Group</InputLabel>
+            <Select value={groupFilter} label="Group" onChange={handleGroupChange}>
+              <MenuItem value="all">All Groups</MenuItem>
+              {MEAL_GROUPS.map((group) => (
+                <MenuItem key={group} value={group}>
+                  {group}
                 </MenuItem>
               ))}
             </Select>
@@ -197,7 +156,7 @@ export const RecipesBrowser = () => {
           <StyledSelect size="small">
             <InputLabel>Meal Type</InputLabel>
             <Select value={mealTypeFilter} label="Meal Type" onChange={handleMealTypeChange}>
-              <MenuItem value="all">All Meals</MenuItem>
+              <MenuItem value="all">All Meal Types</MenuItem>
               {MEAL_TYPES.map((type) => (
                 <MenuItem key={type} value={type}>
                   {type.charAt(0).toUpperCase() + type.slice(1)}
@@ -214,9 +173,6 @@ export const RecipesBrowser = () => {
             <Select value={sortBy} label="Sort By" onChange={handleSortChange}>
               <MenuItem value="protein-high">Protein (High → Low)</MenuItem>
               <MenuItem value="protein-low">Protein (Low → High)</MenuItem>
-              <MenuItem value="time-fast">Cook Time (Fast → Slow)</MenuItem>
-              <MenuItem value="time-slow">Cook Time (Slow → Fast)</MenuItem>
-              <MenuItem value="difficulty">Difficulty (Easy First)</MenuItem>
             </Select>
           </StyledSelect>
         </FilterSection>
@@ -233,28 +189,9 @@ export const RecipesBrowser = () => {
         )}
       </FilterBar>
 
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          Filter by tag:
-        </Typography>
-        <TagChipsContainer>
-          {allTags.map((tag) => (
-            <Chip
-              key={tag}
-              label={tag}
-              size="small"
-              onClick={() => handleTagClick(tag)}
-              color={tagFilter === tag ? 'primary' : 'default'}
-              variant={tagFilter === tag ? 'filled' : 'outlined'}
-              sx={{ cursor: 'pointer' }}
-            />
-          ))}
-        </TagChipsContainer>
-      </Box>
-
       <ResultsInfo>
         <Typography variant="body2" color="text.secondary">
-          Showing {filteredMeals.length} of {meals.filter((m) => !m.isBonus).length} recipes
+          Showing {filteredMeals.length} of {meals.length} recipes
         </Typography>
       </ResultsInfo>
 
@@ -275,28 +212,6 @@ export const RecipesBrowser = () => {
             Try adjusting your filters to see more recipes
           </Typography>
         </Box>
-      )}
-
-      {/* Bonus Recipes Section */}
-      {bonusRecipes.length > 0 && (
-        <BonusSection>
-          <BonusHeader>
-            <StarIcon sx={{ color: 'secondary.main' }} />
-            <Typography variant="h5" sx={{ fontWeight: 600 }}>
-              Bonus Recipes
-            </Typography>
-          </BonusHeader>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Extra recipes not included in the weekly plan
-          </Typography>
-          <Grid container spacing={3}>
-            {bonusRecipes.map((meal) => (
-              <Grid item xs={12} sm={6} md={4} key={meal.id}>
-                <MealCard meal={meal} onClick={() => handleMealClick(meal)} />
-              </Grid>
-            ))}
-          </Grid>
-        </BonusSection>
       )}
 
       <MealDetailModal meal={selectedMeal} open={modalOpen} onClose={handleCloseModal} />
