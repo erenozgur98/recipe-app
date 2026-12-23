@@ -178,7 +178,10 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {meal.links.length > 1 ? `Open reel ${index + 1}` : 'Open reel'}
+                  {(() => {
+                    const label = /instagram\.com/i.test(link) ? 'Open reel' : 'View recipe';
+                    return meal.links.length > 1 ? `${label} ${index + 1}` : label;
+                  })()}
                 </Button>
               ))}
             </Box>
@@ -197,7 +200,13 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
                   variant="outlined"
                 />
                 <Chip
-                  label={nutrition.source === 'estimate' ? 'Estimate' : 'From the reel'}
+                  label={
+                    nutrition.source === 'estimate'
+                      ? 'Estimate'
+                      : nutrition.source === 'recipe'
+                        ? 'From the recipe'
+                        : 'From the reel'
+                  }
                   size="small"
                   color={nutrition.source === 'estimate' ? 'warning' : 'default'}
                   variant={nutrition.source === 'estimate' ? 'filled' : 'outlined'}

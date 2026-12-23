@@ -1,7 +1,8 @@
 // Nutrition per meal, matched by recipe `number`. `name` is only there to double check the match.
 // calories is kcal; protein, carbs, fat, fiber are grams.
 export type NutritionBasis = 'per serving' | 'whole recipe';
-export type NutritionSource = 'reel' | 'estimate';
+// reel: the reel stated it. recipe: the recipe page stated it. estimate: worked out from the ingredients.
+export type NutritionSource = 'reel' | 'recipe' | 'estimate';
 
 export interface Nutrition {
   number: number;
@@ -51,6 +52,9 @@ export const nutrition: Nutrition[] = [
   { number: 86, name: 'Roasted garlic red pepper soup', basis: 'whole recipe', source: 'estimate', calories: 1020, protein: 29, carbs: 147, fat: 46, fiber: 35 },
   { number: 97, name: 'Roasted carrot and chickpea soup', basis: 'per serving', source: 'reel', servings: '4', calories: 274, protein: 22, fiber: 9, note: 'Protein looks high for carrots and chickpeas. The reel may use something not listed' },
   { number: 103, name: 'Fiber & Glow Protein Soup', basis: 'per serving', source: 'reel', servings: '4', calories: 317, protein: 24, note: 'From the original recipe with dairy' },
+  { number: 108, name: 'Crispy baked tofu', basis: 'per serving', source: 'estimate', calories: 120, protein: 10, carbs: 3, fat: 9, fiber: 1 },
+  { number: 109, name: 'Veggie tofu scramble', basis: 'per serving', source: 'recipe', calories: 120, protein: 12, carbs: 7, fat: 7, fiber: 2 },
+  { number: 110, name: 'Beef mapo tofu', basis: 'per serving', source: 'recipe', calories: 639, protein: 28.4, carbs: 14.2, fat: 53.7, note: 'Probably without the rice' },
 ];
 
 export const nutritionByNumber = new Map<number, Nutrition>(nutrition.map((n) => [n.number, n]));

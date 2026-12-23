@@ -131,6 +131,7 @@ export const GROCERY_LIST = {
     'pepper paste',
     'vegetable broth',
     'chicken broth',
+    'beef broth',
     'bone broth',
   ],
   'Sauces and oils': [
@@ -140,6 +141,7 @@ export const GROCERY_LIST = {
     'chili oil',
     'chili crunch',
     'tamari',
+    'coconut aminos',
     'GF teriyaki sauce',
     'GF oyster sauce',
     'fish sauce',
@@ -167,6 +169,7 @@ export const GROCERY_LIST = {
     'balsamic glaze',
     'pomegranate molasses',
     'red wine',
+    'dry sherry',
   ],
   'Nuts and seeds': ['chia seeds', 'sesame seeds', 'nigella seeds', 'walnuts', 'pistachios', 'peanuts', 'cashews'],
   Baking: [
@@ -214,6 +217,7 @@ export const GROCERY_LIST = {
     'curry powder',
     'fajita seasoning',
     'togarashi',
+    'Sichuan pepper',
     'Tajín',
     'nutritional yeast',
   ],

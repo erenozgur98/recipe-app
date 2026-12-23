@@ -9,6 +9,9 @@ import Select, { SelectChangeEvent } from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Grid';
+import TextField from '@mui/material/TextField';
+import InputAdornment from '@mui/material/InputAdornment';
+import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import SortIcon from '@mui/icons-material/Sort';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
@@ -80,9 +83,20 @@ export const RecipesBrowser = () => {
   const [groupFilter, setGroupFilter] = useState<MealGroup | 'all'>('all');
   const [mealTypeFilter, setMealTypeFilter] = useState<MealType | 'all'>('all');
   const [sortBy, setSortBy] = useState<SortOption>('protein-high');
+  const [search, setSearch] = useState('');
 
   const filteredMeals = useMemo(() => {
     let result = [...meals];
+
+    // Matches meal names and ingredient names, e.g. "tofu" finds every meal with tofu.
+    const query = search.trim().toLowerCase();
+    if (query) {
+      result = result.filter(
+        (meal) =>
+          meal.name.toLowerCase().includes(query) ||
+          meal.ingredients.some((ingredient) => ingredient.name.toLowerCase().includes(query))
+      );
+    }
 
     if (groupFilter !== 'all') {
       result = result.filter((meal) => meal.group === groupFilter);
@@ -95,7 +109,7 @@ export const RecipesBrowser = () => {
     result.sort((a, b) => compareProtein(a, b, sortBy === 'protein-high' ? -1 : 1));
 
     return result;
-  }, [groupFilter, mealTypeFilter, sortBy]);
+  }, [groupFilter, mealTypeFilter, sortBy, search]);
 
   const handleMealClick = (meal: Meal) => {
     setSelectedMeal(meal);
@@ -122,9 +136,10 @@ export const RecipesBrowser = () => {
   const clearFilters = () => {
     setGroupFilter('all');
     setMealTypeFilter('all');
+    setSearch('');
   };
 
-  const hasActiveFilters = groupFilter !== 'all' || mealTypeFilter !== 'all';
+  const hasActiveFilters = groupFilter !== 'all' || mealTypeFilter !== 'all' || search.trim() !== '';
 
   return (
     <PageContainer>
@@ -139,6 +154,21 @@ export const RecipesBrowser = () => {
       </Header>
 
       <FilterBar elevation={1}>
+        <TextField
+          size="small"
+          placeholder="Search recipes or ingredients"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          sx={{ minWidth: 260, flexGrow: 1, maxWidth: 400 }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon color="action" />
+              </InputAdornment>
+            ),
+          }}
+        />
+
         <FilterSection>
           <FilterListIcon color="action" />
           <StyledSelect size="small">
