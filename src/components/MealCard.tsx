@@ -1,4 +1,6 @@
+import { ReactNode } from 'react';
 import { styled } from '@mui/material/styles';
+import Divider from '@mui/material/Divider';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import CardActionArea from '@mui/material/CardActionArea';
@@ -7,16 +9,24 @@ import Chip from '@mui/material/Chip';
 import Box from '@mui/material/Box';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Meal, MealType, isGroupSameAsMealType } from '../data/meals';
 import { getMealTypeColor } from '../theme';
 
 // Cook times longer than this don't fit on the card. The full text is in the modal.
 const MAX_CARD_COOK_TIME_LENGTH = 25;
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 interface MealCardProps {
   meal: Meal;
   onClick: () => void;
+  /** Smaller card for the planner: only as tall as its content, tighter padding, no lift on hover. */
   compact?: boolean;
+  /** Controls shown inside the card under a divider. Clicking them doesn't open the meal. */
+  footer?: ReactNode;
+  /** Leaves out the meal type chip, for planner slots that already say it. */
+  hideTypeChip?: boolean;
 }
 
 const StyledCard = styled(Card)(({ theme }) => ({
@@ -27,6 +37,13 @@ const StyledCard = styled(Card)(({ theme }) => ({
   '&:hover': {
     transform: 'translateY(-4px)',
     boxShadow: theme.shadows[8],
+  },
+  // Touch screens: no lift, since a tap leaves the card stuck in its hover state.
+  '@media (hover: none)': {
+    '&:hover': {
+      transform: 'none',
+      boxShadow: theme.shadows[1],
+    },
   },
 }));
 
@@ -65,23 +82,44 @@ const GroupChip = styled(Chip)(({ theme }) => ({
   },
 }));
 
-export const MealCard = ({ meal, onClick, compact = false }: MealCardProps) => {
+export const MealCard = ({ meal, onClick, compact = false, footer, hideTypeChip = false }: MealCardProps) => {
   const { nutrition } = meal;
   const showCookTime =
     !compact && !!meal.cookTime && meal.cookTime.length <= MAX_CARD_COOK_TIME_LENGTH;
   const showGroup = !compact && !isGroupSameAsMealType(meal);
 
   return (
-    <StyledCard onClick={onClick}>
-      <CardActionArea sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
-        <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-            <MealTypeChip
-              label={meal.mealType.charAt(0).toUpperCase() + meal.mealType.slice(1)}
-              mealtype={meal.mealType}
-              size="small"
-            />
-          </Box>
+    <StyledCard
+      sx={
+        compact
+          ? { height: 'auto', '&:hover': { transform: 'none', boxShadow: '0 4px 14px rgba(0,0,0,0.12)' } }
+          : undefined
+      }
+    >
+      <CardActionArea
+        onClick={onClick}
+        sx={{
+          height: compact ? 'auto' : '100%',
+          flexGrow: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'stretch',
+          justifyContent: 'flex-start',
+        }}
+      >
+        <CardContent
+          sx={{
+            flexGrow: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            ...(compact && { p: 1.5, '&:last-child': { pb: 1.5 } }),
+          }}
+        >
+          {!hideTypeChip && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+              <MealTypeChip label={capitalize(meal.mealType)} mealtype={meal.mealType} size="small" />
+            </Box>
+          )}
           <Typography
             variant={compact ? 'body2' : 'h6'}
             component="h3"
@@ -97,9 +135,9 @@ export const MealCard = ({ meal, onClick, compact = false }: MealCardProps) => {
           >
             {meal.name}
           </Typography>
-          {(nutrition || showCookTime) && (
+          {(nutrition?.protein !== undefined || showCookTime) && (
             <BadgeContainer>
-              {nutrition && (
+              {nutrition?.protein !== undefined && (
                 <StatBadge>
                   <FitnessCenterIcon sx={{ fontSize: 14 }} />
                   {nutrition.protein}g {nutrition.basis === 'per serving' ? 'per serving' : 'whole recipe'}
@@ -121,6 +159,57 @@ export const MealCard = ({ meal, onClick, compact = false }: MealCardProps) => {
           )}
         </CardContent>
       </CardActionArea>
+      {footer && (
+        <>
+          <Divider />
+          {footer}
+        </>
+      )}
     </StyledCard>
+  );
+};
+
+/** Slim card for phone lists: a color stripe for the meal type, the name, and one line of details. */
+export const MealRow = ({ meal, onClick }: { meal: Meal; onClick: () => void }) => {
+  const { nutrition } = meal;
+  const protein =
+    nutrition?.protein !== undefined
+      ? `${nutrition.protein}g protein${nutrition.basis === 'whole recipe' ? ' (whole recipe)' : ''}${
+          nutrition.source === 'estimate' ? ' (est.)' : ''
+        }`
+      : null;
+  const cookTime = meal.cookTime && meal.cookTime.length <= MAX_CARD_COOK_TIME_LENGTH ? meal.cookTime : null;
+  const group = isGroupSameAsMealType(meal) ? null : meal.group;
+  const details = [capitalize(meal.mealType), protein, cookTime, group].filter(Boolean).join(' · ');
+
+  return (
+    <Card>
+      <CardActionArea
+        onClick={onClick}
+        sx={{ display: 'flex', alignItems: 'stretch', justifyContent: 'flex-start' }}
+      >
+        <Box sx={{ width: 6, flexShrink: 0, bgcolor: (theme) => getMealTypeColor(theme, meal.mealType) }} />
+        <Box sx={{ flex: 1, minWidth: 0, py: 1.25, pl: 1.5, pr: 0.5 }}>
+          <Typography
+            variant="body1"
+            component="h3"
+            sx={{
+              fontWeight: 600,
+              lineHeight: 1.3,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {meal.name}
+          </Typography>
+          <Typography variant="caption" component="p" color="text.secondary" noWrap sx={{ mt: 0.25 }}>
+            {details}
+          </Typography>
+        </Box>
+        <ChevronRightIcon sx={{ alignSelf: 'center', color: 'text.disabled', mr: 1, flexShrink: 0 }} />
+      </CardActionArea>
+    </Card>
   );
 };

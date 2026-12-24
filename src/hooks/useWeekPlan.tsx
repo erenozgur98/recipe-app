@@ -1,113 +1,148 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
-import { Day, DAYS, Meal, PlannerSlot, PLANNER_SLOTS, getMealByNumber, mealFitsSlot } from '../data/meals';
+import { useCallback, useMemo } from 'react';
+import { DAYS, Day, Meal, MealLookup, PLANNER_SLOTS, PlannerSlot } from '../data/meals';
+import { MAX_MEALS_PER_SLOT, MAX_PEOPLE, SavedWeek, SlotMeal, slotKey } from '../data/plan';
+import { useAppData } from './useAppData';
 
-const STORAGE_KEY = 'weekly-eats-week-plan-v1';
+/** A meal in a slot, with how many people it's for. */
+export interface PlannedSlotMeal {
+  meal: Meal;
+  people: number;
+}
 
-type SlotKey = `${Day}-${PlannerSlot}`;
-type Picks = Partial<Record<SlotKey, number>>;
+/** A meal planned somewhere in the week, with its people counts added up across every slot it's in. */
+export interface PlannedMeal {
+  meal: Meal;
+  portions: number;
+}
 
-const slotKey = (day: Day, slot: PlannerSlot): SlotKey => `${day}-${slot}`;
-
-// Load saved picks, dropping any that point to a missing meal or a meal that doesn't fit the slot.
-const loadPicks = (): Picks => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return {};
-    const saved = parsed as Record<string, unknown>;
-    const picks: Picks = {};
-    DAYS.forEach((day) => {
-      PLANNER_SLOTS.forEach((slot) => {
-        const key = slotKey(day, slot);
-        const mealNumber = saved[key];
-        if (typeof mealNumber !== 'number') return;
-        const meal = getMealByNumber(mealNumber);
-        if (meal && mealFitsSlot(meal, slot)) picks[key] = mealNumber;
-      });
-    });
-    return picks;
-  } catch {
-    return {};
-  }
-};
-
-interface WeekPlanContextValue {
-  getMeal: (day: Day, slot: PlannerSlot) => Meal | undefined;
-  setMeal: (day: Day, slot: PlannerSlot, mealNumber: number) => void;
-  removeMeal: (day: Day, slot: PlannerSlot) => void;
-  /** Each planned meal once, even if it's in several slots. */
-  plannedMeals: Meal[];
-  /** Number of filled slots. */
+export interface WeekSummary {
+  /** Each planned meal once, sorted by number. */
+  plannedMeals: PlannedMeal[];
+  /** Slots with at least one meal. */
   filledSlots: number;
-  /** Protein from per-serving numbers only, counted once per filled slot. */
+  /** Your protein: per-serving numbers only, each meal counted once per slot whatever its people count. */
   weekProtein: number;
 }
 
-const WeekPlanContext = createContext<WeekPlanContextValue | null>(null);
+const toPlanned = (meals: SlotMeal[] | undefined, getMeal: MealLookup): PlannedSlotMeal[] =>
+  (meals ?? []).flatMap(({ mealNumber, people }) => {
+    const meal = getMeal(mealNumber);
+    return meal ? [{ meal, people }] : [];
+  });
 
-export const WeekPlanProvider = ({ children }: { children: ReactNode }) => {
-  const [picks, setPicks] = useState<Picks>(loadPicks);
+/** Pass getMeal from useAppData so the person's own recipes are found too. */
+export const summarizeWeek = (week: SavedWeek | undefined, getMeal: MealLookup): WeekSummary => {
+  const portionsByMeal = new Map<number, PlannedMeal>();
+  let filledSlots = 0;
+  let protein = 0;
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(picks));
-  }, [picks]);
-
-  const getMeal = useCallback(
-    (day: Day, slot: PlannerSlot) => {
-      const mealNumber = picks[slotKey(day, slot)];
-      return mealNumber === undefined ? undefined : getMealByNumber(mealNumber);
-    },
-    [picks]
-  );
-
-  const setMeal = useCallback((day: Day, slot: PlannerSlot, mealNumber: number) => {
-    const meal = getMealByNumber(mealNumber);
-    if (!meal || !mealFitsSlot(meal, slot)) return;
-    setPicks((prev) => {
-      const next = { ...prev };
-      next[slotKey(day, slot)] = mealNumber;
-      return next;
+  DAYS.forEach((day) => {
+    PLANNER_SLOTS.forEach((slot) => {
+      const slotMeals = toPlanned(week?.slots[slotKey(day, slot)], getMeal);
+      if (slotMeals.length > 0) filledSlots += 1;
+      slotMeals.forEach(({ meal, people }) => {
+        const planned = portionsByMeal.get(meal.number) ?? { meal, portions: 0 };
+        planned.portions += people;
+        portionsByMeal.set(meal.number, planned);
+        if (meal.nutrition?.basis === 'per serving') protein += meal.nutrition.protein ?? 0;
+      });
     });
-  }, []);
+  });
 
-  const removeMeal = useCallback((day: Day, slot: PlannerSlot) => {
-    setPicks((prev) => {
-      const next = { ...prev };
-      delete next[slotKey(day, slot)];
-      return next;
-    });
-  }, []);
-
-  const value = useMemo<WeekPlanContextValue>(() => {
-    const slotMeals = Object.values(picks)
-      .map((mealNumber) => (mealNumber === undefined ? undefined : getMealByNumber(mealNumber)))
-      .filter((meal): meal is Meal => meal !== undefined);
-
-    const plannedMeals = Array.from(new Map(slotMeals.map((meal) => [meal.number, meal])).values()).sort(
-      (a, b) => a.number - b.number
-    );
-
-    const protein = slotMeals.reduce(
-      (sum, meal) => (meal.nutrition?.basis === 'per serving' ? sum + meal.nutrition.protein : sum),
-      0
-    );
-
-    return {
-      getMeal,
-      setMeal,
-      removeMeal,
-      plannedMeals,
-      filledSlots: slotMeals.length,
-      weekProtein: Math.round(protein * 10) / 10,
-    };
-  }, [picks, getMeal, setMeal, removeMeal]);
-
-  return <WeekPlanContext.Provider value={value}>{children}</WeekPlanContext.Provider>;
+  return {
+    plannedMeals: Array.from(portionsByMeal.values()).sort((a, b) => a.meal.number - b.meal.number),
+    filledSlots,
+    weekProtein: Math.round(protein * 10) / 10,
+  };
 };
 
-export const useWeekPlan = (): WeekPlanContextValue => {
-  const context = useContext(WeekPlanContext);
-  if (!context) throw new Error('useWeekPlan must be used inside WeekPlanProvider');
-  return context;
+interface WeekPlanValue extends WeekSummary {
+  week: SavedWeek | undefined;
+  getSlotMeals: (day: Day, slot: PlannerSlot) => PlannedSlotMeal[];
+  /** Adds a meal to the slot. If it's already there, adds a person to it instead. */
+  addMeal: (day: Day, slot: PlannerSlot, mealNumber: number) => void;
+  /** Swaps the meal at this position, keeping its people count. */
+  replaceMeal: (day: Day, slot: PlannerSlot, index: number, mealNumber: number) => void;
+  removeMeal: (day: Day, slot: PlannerSlot, index: number) => void;
+  setPeople: (day: Day, slot: PlannerSlot, index: number, people: number) => void;
+}
+
+/** One week of the signed-in person's plan. Changes are saved to the server (see useAppData). */
+export const useWeekPlan = (weekId: string | null): WeekPlanValue => {
+  const { weeks, setSlotMeals, getMeal } = useAppData();
+  const week = weeks.find((candidate) => candidate.id === weekId);
+
+  const rawSlot = useCallback(
+    (day: Day, slot: PlannerSlot): SlotMeal[] => week?.slots[slotKey(day, slot)] ?? [],
+    [week]
+  );
+
+  const save = useCallback(
+    (day: Day, slot: PlannerSlot, meals: SlotMeal[]) => {
+      if (week) setSlotMeals(week.id, day, slot, meals);
+    },
+    [setSlotMeals, week]
+  );
+
+  const getSlotMeals = useCallback(
+    (day: Day, slot: PlannerSlot) => toPlanned(rawSlot(day, slot), getMeal),
+    [getMeal, rawSlot]
+  );
+
+  const addMeal = useCallback(
+    (day: Day, slot: PlannerSlot, mealNumber: number) => {
+      const meals = rawSlot(day, slot);
+      const existing = meals.findIndex((entry) => entry.mealNumber === mealNumber);
+      if (existing >= 0) {
+        save(
+          day,
+          slot,
+          meals.map((entry, index) =>
+            index === existing ? { ...entry, people: Math.min(entry.people + 1, MAX_PEOPLE) } : entry
+          )
+        );
+      } else if (meals.length < MAX_MEALS_PER_SLOT) {
+        save(day, slot, [...meals, { mealNumber, people: 1 }]);
+      }
+    },
+    [rawSlot, save]
+  );
+
+  const replaceMeal = useCallback(
+    (day: Day, slot: PlannerSlot, index: number, mealNumber: number) => {
+      save(
+        day,
+        slot,
+        rawSlot(day, slot).map((entry, position) => (position === index ? { ...entry, mealNumber } : entry))
+      );
+    },
+    [rawSlot, save]
+  );
+
+  const removeMeal = useCallback(
+    (day: Day, slot: PlannerSlot, index: number) => {
+      save(
+        day,
+        slot,
+        rawSlot(day, slot).filter((_, position) => position !== index)
+      );
+    },
+    [rawSlot, save]
+  );
+
+  const setPeople = useCallback(
+    (day: Day, slot: PlannerSlot, index: number, people: number) => {
+      const clamped = Math.min(Math.max(Math.round(people), 1), MAX_PEOPLE);
+      save(
+        day,
+        slot,
+        rawSlot(day, slot).map((entry, position) => (position === index ? { ...entry, people: clamped } : entry))
+      );
+    },
+    [rawSlot, save]
+  );
+
+  const summary = useMemo(() => summarizeWeek(week, getMeal), [getMeal, week]);
+
+  return { ...summary, week, getSlotMeals, addMeal, replaceMeal, removeMeal, setPeople };
 };

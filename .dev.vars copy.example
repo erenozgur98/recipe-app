@@ -1,0 +1,3 @@
+# Copy this file to .dev.vars for `wrangler dev`. Never deploy it.
+# Local API requests are treated as this email, since Cloudflare Access doesn't run locally.
+DEV_EMAIL=you@example.com

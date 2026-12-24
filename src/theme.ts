@@ -1,5 +1,6 @@
 import { createTheme, Theme } from '@mui/material/styles';
 import type { MealType } from './data/meals';
+import { DialogTransition } from './components/mobile';
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -8,6 +9,7 @@ declare module '@mui/material/styles' {
     dinner: Palette['primary'];
     soup: Palette['primary'];
     side: Palette['primary'];
+    dessert: Palette['primary'];
   }
   interface PaletteOptions {
     breakfast?: PaletteOptions['primary'];
@@ -15,6 +17,7 @@ declare module '@mui/material/styles' {
     dinner?: PaletteOptions['primary'];
     soup?: PaletteOptions['primary'];
     side?: PaletteOptions['primary'];
+    dessert?: PaletteOptions['primary'];
   }
 }
 
@@ -25,6 +28,7 @@ declare module '@mui/material/Chip' {
     dinner: true;
     soup: true;
     side: true;
+    dessert: true;
   }
 }
 
@@ -70,6 +74,12 @@ const theme = createTheme({
       main: '#26A69A',
       light: '#4DB6AC',
       dark: '#00897B',
+      contrastText: '#ffffff',
+    },
+    dessert: {
+      main: '#EC407A',
+      light: '#F06292',
+      dark: '#D81B60',
       contrastText: '#ffffff',
     },
     background: {
@@ -136,6 +146,13 @@ const theme = createTheme({
             transform: 'translateY(-4px)',
             boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
           },
+          // Touch screens: no lift, since a tap leaves the card stuck in its hover state.
+          '@media (hover: none)': {
+            '&:hover': {
+              transform: 'none',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+            },
+          },
         },
       },
     },
@@ -149,16 +166,47 @@ const theme = createTheme({
     },
     MuiButton: {
       styleOverrides: {
-        root: {
+        root: ({ theme: t }) => ({
           borderRadius: 8,
           padding: '8px 20px',
-        },
+          // Phones: less padding, so rows of buttons fit without wrapping.
+          [t.breakpoints.down('sm')]: {
+            padding: '6px 14px',
+          },
+        }),
         contained: {
           boxShadow: 'none',
           '&:hover': {
             boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            // Touch screens: no shadow left behind after a tap.
+            '@media (hover: none)': {
+              boxShadow: 'none',
+            },
           },
         },
+      },
+    },
+    MuiDialog: {
+      defaultProps: {
+        TransitionComponent: DialogTransition,
+      },
+      styleOverrides: {
+        // Phones: small popups sit at the bottom as full-width sheets. Full-screen popups are left as they are.
+        root: ({ theme: t }) => ({
+          [t.breakpoints.down('sm')]: {
+            '& .MuiDialog-container': {
+              alignItems: 'flex-end',
+            },
+            '& .MuiDialog-paper:not(.MuiDialog-paperFullScreen)': {
+              margin: 0,
+              width: '100%',
+              maxWidth: '100%',
+              maxHeight: 'calc(100% - 40px)',
+              borderRadius: '16px 16px 0 0',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            },
+          },
+        }),
       },
     },
     MuiAppBar: {

@@ -15,9 +15,14 @@ import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import SortIcon from '@mui/icons-material/Sort';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
-import { meals, MEAL_TYPES, MEAL_GROUPS, Meal, MealType, MealGroup } from '../data/meals';
-import { MealCard } from '../components/MealCard';
+import AddIcon from '@mui/icons-material/Add';
+import Button from '@mui/material/Button';
+import { MEAL_TYPES, MEAL_GROUPS, Meal, MealType, MealGroup } from '../data/meals';
+import { MealCard, MealRow } from '../components/MealCard';
+import { useIsPhone } from '../components/mobile';
 import { MealDetailModal } from '../components/MealDetailModal';
+import { RecipeEditorDialog } from '../components/RecipeEditorDialog';
+import { useAppData } from '../hooks/useAppData';
 
 type SortOption = 'protein-high' | 'protein-low';
 
@@ -25,10 +30,16 @@ const PageContainer = styled(Box)(({ theme }) => ({
   padding: theme.spacing(3),
   maxWidth: 1400,
   margin: '0 auto',
+  [theme.breakpoints.down('sm')]: {
+    padding: theme.spacing(2.5, 2, 3),
+  },
 }));
 
 const Header = styled(Box)(({ theme }) => ({
   marginBottom: theme.spacing(3),
+  [theme.breakpoints.down('sm')]: {
+    marginBottom: theme.spacing(2),
+  },
 }));
 
 const FilterBar = styled(Paper)(({ theme }) => ({
@@ -38,6 +49,15 @@ const FilterBar = styled(Paper)(({ theme }) => ({
   flexWrap: 'wrap',
   gap: theme.spacing(2),
   alignItems: 'center',
+  // Phones: search on its own row, then the filters two per row.
+  [theme.breakpoints.down('sm')]: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+    alignItems: 'center',
+    gap: theme.spacing(1.25),
+    padding: theme.spacing(1.5),
+    marginBottom: theme.spacing(2),
+  },
 }));
 
 const FilterSection = styled(Box)(({ theme }) => ({
@@ -45,12 +65,23 @@ const FilterSection = styled(Box)(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(1),
   flexWrap: 'wrap',
+  // Phones: the selects sit straight in the filter bar's grid.
+  [theme.breakpoints.down('sm')]: {
+    display: 'contents',
+    '& > .MuiSvgIcon-root': {
+      display: 'none',
+    },
+  },
 }));
 
 const StyledSelect = styled(FormControl)(({ theme }) => ({
   minWidth: 180,
   '& .MuiOutlinedInput-root': {
     borderRadius: theme.shape.borderRadius,
+  },
+  [theme.breakpoints.down('sm')]: {
+    minWidth: 0,
+    width: '100%',
   },
 }));
 
@@ -65,7 +96,7 @@ const ResultsInfo = styled(Box)(({ theme }) => ({
 
 // Per-serving numbers first, then whole-recipe numbers, then meals with no number.
 const proteinTier = (meal: Meal): number => {
-  if (!meal.nutrition) return 2;
+  if (meal.nutrition?.protein === undefined) return 2;
   return meal.nutrition.basis === 'per serving' ? 0 : 1;
 };
 
@@ -78,6 +109,9 @@ const compareProtein = (a: Meal, b: Meal, direction: 1 | -1): number => {
 };
 
 export const RecipesBrowser = () => {
+  const { allMeals } = useAppData();
+  const phone = useIsPhone();
+  const [editorOpen, setEditorOpen] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<MealGroup | 'all'>('all');
@@ -86,7 +120,7 @@ export const RecipesBrowser = () => {
   const [search, setSearch] = useState('');
 
   const filteredMeals = useMemo(() => {
-    let result = [...meals];
+    let result = [...allMeals];
 
     // Matches meal names and ingredient names, e.g. "tofu" finds every meal with tofu.
     const query = search.trim().toLowerCase();
@@ -109,7 +143,7 @@ export const RecipesBrowser = () => {
     result.sort((a, b) => compareProtein(a, b, sortBy === 'protein-high' ? -1 : 1));
 
     return result;
-  }, [groupFilter, mealTypeFilter, sortBy, search]);
+  }, [allMeals, groupFilter, mealTypeFilter, sortBy, search]);
 
   const handleMealClick = (meal: Meal) => {
     setSelectedMeal(meal);
@@ -143,14 +177,27 @@ export const RecipesBrowser = () => {
 
   return (
     <PageContainer>
-      <Header>
-        <Typography variant="h3" component="h1" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <RestaurantMenuIcon sx={{ fontSize: 40 }} />
-          All Recipes
-        </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-          Browse and filter all recipes
-        </Typography>
+      <Header
+        sx={{ display: 'flex', alignItems: { xs: 'center', sm: 'flex-end' }, justifyContent: 'space-between', gap: 2 }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h3" component="h1" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <RestaurantMenuIcon sx={{ fontSize: { xs: 28, md: 40 } }} />
+            All Recipes
+          </Typography>
+          <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5, display: { xs: 'none', sm: 'block' } }}>
+            Browse and filter all recipes
+          </Typography>
+        </Box>
+        {/* Phones: a short "New" next to the title instead of a full-width row */}
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => setEditorOpen(true)}
+          sx={{ flexShrink: 0 }}
+        >
+          {phone ? 'New' : 'New recipe'}
+        </Button>
       </Header>
 
       <FilterBar elevation={1}>
@@ -159,7 +206,7 @@ export const RecipesBrowser = () => {
           placeholder="Search recipes or ingredients"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          sx={{ minWidth: 260, flexGrow: 1, maxWidth: 400 }}
+          sx={{ minWidth: { xs: 0, sm: 260 }, flexGrow: 1, maxWidth: { xs: 'none', sm: 400 }, gridColumn: '1 / -1' }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -215,23 +262,33 @@ export const RecipesBrowser = () => {
             size="small"
             color="error"
             variant="outlined"
+            sx={{ justifySelf: { xs: 'start', sm: 'auto' } }}
           />
         )}
       </FilterBar>
 
       <ResultsInfo>
         <Typography variant="body2" color="text.secondary">
-          Showing {filteredMeals.length} of {meals.length} recipes
+          Showing {filteredMeals.length} of {allMeals.length} recipes
         </Typography>
       </ResultsInfo>
 
-      <Grid container spacing={3}>
-        {filteredMeals.map((meal) => (
-          <Grid item xs={12} sm={6} md={4} lg={3} key={meal.id}>
-            <MealCard meal={meal} onClick={() => handleMealClick(meal)} />
-          </Grid>
-        ))}
-      </Grid>
+      {phone ? (
+        // Phones: compact rows, so more recipes fit on screen.
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {filteredMeals.map((meal) => (
+            <MealRow key={meal.id} meal={meal} onClick={() => handleMealClick(meal)} />
+          ))}
+        </Box>
+      ) : (
+        <Grid container spacing={{ xs: 2, sm: 3 }}>
+          {filteredMeals.map((meal) => (
+            <Grid item xs={12} sm={6} md={4} lg={3} key={meal.id}>
+              <MealCard meal={meal} onClick={() => handleMealClick(meal)} />
+            </Grid>
+          ))}
+        </Grid>
+      )}
 
       {filteredMeals.length === 0 && (
         <Box sx={{ textAlign: 'center', py: 6 }}>
@@ -245,6 +302,7 @@ export const RecipesBrowser = () => {
       )}
 
       <MealDetailModal meal={selectedMeal} open={modalOpen} onClose={handleCloseModal} />
+      <RecipeEditorDialog open={editorOpen} onClose={() => setEditorOpen(false)} />
     </PageContainer>
   );
 };

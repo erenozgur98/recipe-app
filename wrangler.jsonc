@@ -1,0 +1,35 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "weekly-eats",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	// Only reachable at the custom domain, which sits behind Cloudflare Access.
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [
+		{
+			"pattern": "recipes.erenozgur.dev",
+			"custom_domain": true
+		}
+	],
+	// The React build. Only /api/* requests run the Worker code.
+	"assets": {
+		"directory": "./build",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "weekly-eats",
+			"database_id": "5bccac4d-e3ab-4d07-a95a-118df2c55eb6",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": {
+		"TEAM_DOMAIN": "https://weekly-eats.cloudflareaccess.com",
+		"POLICY_AUD": "8a88e281c2c273477b181f3fafdc64206ea1c93d488bc4f1c4ab2a6013130e9a"
+	}
+}

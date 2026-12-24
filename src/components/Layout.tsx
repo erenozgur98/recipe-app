@@ -1,30 +1,26 @@
-import { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { styled } from '@mui/material/styles';
+import { alpha, styled } from '@mui/material/styles';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import Button, { ButtonProps } from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Box from '@mui/material/Box';
-import Drawer from '@mui/material/Drawer';
-import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import Divider from '@mui/material/Divider';
-import MenuIcon from '@mui/icons-material/Menu';
+import Paper from '@mui/material/Paper';
+import BottomNavigation from '@mui/material/BottomNavigation';
+import BottomNavigationAction from '@mui/material/BottomNavigationAction';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
-
-const DRAWER_WIDTH = 280;
+import { BOTTOM_NAV_HEIGHT } from './mobile';
 
 const StyledAppBar = styled(AppBar)(({ theme }) => ({
   backgroundColor: theme.palette.background.paper,
   color: theme.palette.text.primary,
+  // Phones and small tablets navigate with the bottom tab bar, and each page shows its own title.
+  [theme.breakpoints.down('md')]: {
+    display: 'none',
+  },
 }));
 
 const LogoLink = styled(Link)(({ theme }) => ({
@@ -35,10 +31,13 @@ const LogoLink = styled(Link)(({ theme }) => ({
   color: theme.palette.primary.main,
 }));
 
-const LogoText = styled(Typography)({
+const LogoText = styled(Typography)(({ theme }) => ({
   fontWeight: 700,
   fontSize: '1.5rem',
-});
+  [theme.breakpoints.down('md')]: {
+    fontSize: '1.25rem',
+  },
+}));
 
 interface NavButtonProps extends ButtonProps {
   active?: boolean;
@@ -62,39 +61,77 @@ const NavButton = styled(Button, {
 const MainContent = styled(Box)(({ theme }) => ({
   minHeight: 'calc(100vh - 64px)',
   backgroundColor: theme.palette.background.default,
+  [theme.breakpoints.down('md')]: {
+    minHeight: '100vh',
+    // Room for the bottom tab bar, plus the iPhone home bar area.
+    paddingBottom: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom))`,
+  },
 }));
 
-const DrawerContent = styled(Box)({
-  width: DRAWER_WIDTH,
-});
-
-const DrawerHeader = styled(Box)(({ theme }) => ({
-  padding: theme.spacing(2),
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(1),
+const BottomBar = styled(Paper)(({ theme }) => ({
+  position: 'fixed',
+  left: 0,
+  right: 0,
+  bottom: 0,
+  zIndex: theme.zIndex.appBar,
+  paddingBottom: 'env(safe-area-inset-bottom)',
+  borderRadius: 0,
+  borderTop: `1px solid ${theme.palette.divider}`,
+  // See-through white, so the page shows faintly behind it.
+  backgroundColor: alpha(theme.palette.background.paper, 0.94),
+  backdropFilter: 'saturate(180%) blur(12px)',
+  WebkitBackdropFilter: 'saturate(180%) blur(12px)',
+  [theme.breakpoints.up('md')]: {
+    display: 'none',
+  },
+  '& .MuiBottomNavigation-root': {
+    height: BOTTOM_NAV_HEIGHT,
+    backgroundColor: 'transparent',
+  },
+  '& .MuiBottomNavigationAction-root': {
+    minWidth: 0,
+    color: theme.palette.text.secondary,
+  },
+  '& .MuiBottomNavigationAction-root.Mui-selected': {
+    color: theme.palette.primary.main,
+  },
+  // Same label size whether selected or not, so the tabs don't jump.
+  '& .MuiBottomNavigationAction-label, & .MuiBottomNavigationAction-label.Mui-selected': {
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    marginTop: 4,
+  },
+  // The highlight behind the active tab's icon.
+  '& .nav-pill': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 56,
+    height: 30,
+    borderRadius: 15,
+    transition: 'background-color 0.2s ease',
+  },
+  '& .Mui-selected .nav-pill': {
+    backgroundColor: alpha(theme.palette.primary.main, 0.14),
+  },
 }));
 
 interface NavItem {
   label: string;
+  shortLabel: string;
   path: string;
   icon: React.ReactElement;
 }
 
 const navItems: NavItem[] = [
-  { label: 'Weekly Plan', path: '/', icon: <CalendarMonthIcon /> },
-  { label: 'Grocery List', path: '/grocery', icon: <ShoppingCartIcon /> },
-  { label: 'All Recipes', path: '/recipes', icon: <RestaurantMenuIcon /> },
+  { label: 'Weekly Plan', shortLabel: 'Plan', path: '/', icon: <CalendarMonthIcon /> },
+  { label: 'Grocery List', shortLabel: 'Groceries', path: '/grocery', icon: <ShoppingCartIcon /> },
+  { label: 'All Recipes', shortLabel: 'Recipes', path: '/recipes', icon: <RestaurantMenuIcon /> },
 ];
 
 export const Layout = () => {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-
-  const handleDrawerToggle = () => {
-    setMobileOpen(!mobileOpen);
-  };
 
   const isActive = (path: string) => {
     if (path === '/') {
@@ -103,57 +140,12 @@ export const Layout = () => {
     return location.pathname.startsWith(path);
   };
 
-  const drawer = (
-    <DrawerContent>
-      <DrawerHeader>
-        <RestaurantIcon color="primary" />
-        <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
-          Weekly Eats
-        </Typography>
-      </DrawerHeader>
-      <Divider />
-      <List>
-        {navItems.map((item) => (
-          <ListItem key={item.path} disablePadding>
-            <ListItemButton
-              component={Link}
-              to={item.path}
-              selected={isActive(item.path)}
-              onClick={handleDrawerToggle}
-              sx={{
-                '&.Mui-selected': {
-                  backgroundColor: 'primary.light',
-                  color: 'primary.contrastText',
-                  '& .MuiListItemIcon-root': {
-                    color: 'primary.contrastText',
-                  },
-                },
-              }}
-            >
-              <ListItemIcon>{item.icon}</ListItemIcon>
-              <ListItemText primary={item.label} />
-            </ListItemButton>
-          </ListItem>
-        ))}
-      </List>
-    </DrawerContent>
-  );
+  const activePath = navItems.find((item) => isActive(item.path))?.path ?? false;
 
   return (
     <>
       <StyledAppBar position="sticky" elevation={1}>
         <Toolbar>
-          {/* Mobile Menu Button */}
-          <IconButton
-            edge="start"
-            color="inherit"
-            aria-label="menu"
-            onClick={handleDrawerToggle}
-            sx={{ mr: 2, display: { md: 'none' } }}
-          >
-            <MenuIcon />
-          </IconButton>
-
           {/* Logo */}
           <LogoLink to="/">
             <RestaurantIcon />
@@ -176,23 +168,23 @@ export const Layout = () => {
         </Toolbar>
       </StyledAppBar>
 
-      {/* Mobile Drawer */}
-      <Drawer
-        variant="temporary"
-        open={mobileOpen}
-        onClose={handleDrawerToggle}
-        ModalProps={{ keepMounted: true }}
-        sx={{
-          display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { width: DRAWER_WIDTH },
-        }}
-      >
-        {drawer}
-      </Drawer>
-
       <MainContent>
         <Outlet />
       </MainContent>
+
+      {/* Phone Navigation */}
+      <BottomBar elevation={0}>
+        <BottomNavigation showLabels value={activePath} onChange={(_, path: string) => navigate(path)}>
+          {navItems.map((item) => (
+            <BottomNavigationAction
+              key={item.path}
+              label={item.shortLabel}
+              value={item.path}
+              icon={<span className="nav-pill">{item.icon}</span>}
+            />
+          ))}
+        </BottomNavigation>
+      </BottomBar>
     </>
   );
 };

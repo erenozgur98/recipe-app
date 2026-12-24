@@ -12,10 +12,24 @@ import Divider from '@mui/material/Divider';
 import CloseIcon from '@mui/icons-material/Close';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
-import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
+import Snackbar from '@mui/material/Snackbar';
+import Alert from '@mui/material/Alert';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogActions from '@mui/material/DialogActions';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { useState } from 'react';
+import { AddToPlanDialog } from './AddToPlanDialog';
+import { RecipeEditorDialog } from './RecipeEditorDialog';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { Meal, MealType, isGroupSameAsMealType } from '../data/meals';
+import { Meal, MealType, PLANNER_SLOTS, isGroupSameAsMealType, mealFitsSlot } from '../data/meals';
+import { useAppData } from '../hooks/useAppData';
 import { getMealTypeColor } from '../theme';
+import { ABOVE_BOTTOM_NAV, useIsPhone } from './mobile';
 
 interface MealDetailModalProps {
   meal: Meal | null;
@@ -37,18 +51,47 @@ const ModalContainer = styled(Box)(({ theme }) => ({
   overflow: 'hidden',
   display: 'flex',
   flexDirection: 'column',
+  // Phones: full screen. The close button stays at the top while the recipe scrolls.
+  [theme.breakpoints.down('sm')]: {
+    top: 0,
+    left: 0,
+    transform: 'none',
+    width: '100%',
+    height: '100%',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    borderRadius: 0,
+  },
 }));
 
 const ModalHeader = styled(Box)(({ theme }) => ({
   display: 'flex',
   justifyContent: 'flex-end',
   padding: theme.spacing(1, 1, 0, 1),
+  // Phones: clear of the notch, with a line so the scrolling recipe doesn't blend in.
+  [theme.breakpoints.down('sm')]: {
+    paddingTop: `calc(${theme.spacing(1)} + env(safe-area-inset-top))`,
+    paddingBottom: theme.spacing(0.5),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+  },
+}));
+
+// Phones: "Add to plan" pinned to the bottom, in thumb reach.
+const ModalFooter = styled(Box)(({ theme }) => ({
+  padding: theme.spacing(1.5, 2),
+  paddingBottom: `calc(${theme.spacing(1.5)} + env(safe-area-inset-bottom))`,
+  borderTop: `1px solid ${theme.palette.divider}`,
+  backgroundColor: theme.palette.background.paper,
 }));
 
 const ModalContent = styled(Box)(({ theme }) => ({
   padding: theme.spacing(3),
   overflowY: 'auto',
   flex: 1,
+  [theme.breakpoints.down('sm')]: {
+    padding: theme.spacing(2),
+    paddingBottom: `calc(${theme.spacing(3)} + env(safe-area-inset-bottom))`,
+  },
 }));
 
 const MealTypeChip = styled(Chip)<{ mealtype: MealType }>(({ theme, mealtype }) => ({
@@ -104,8 +147,28 @@ const StepNumber = styled(Box)(({ theme }) => ({
   flexShrink: 0,
 }));
 
-export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) => {
-  if (!meal) return null;
+export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailModalProps) => {
+  const { getMeal, recipes, deleteRecipe } = useAppData();
+  const [addToPlanOpen, setAddToPlanOpen] = useState(false);
+  const [addedMessage, setAddedMessage] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const phone = useIsPhone();
+
+  if (!openedMeal) return null;
+
+  // The latest version, so edits show right away.
+  const meal = getMeal(openedMeal.number) ?? openedMeal;
+  const ownRecipe = meal.isMine ? recipes.find((recipe) => recipe.number === meal.number) : undefined;
+
+  const handleDelete = () => {
+    setConfirmDeleteOpen(false);
+    onClose();
+    deleteRecipe(meal.number);
+  };
+
+  // Sides can't go in the planner, so they don't get the button.
+  const canPlan = PLANNER_SLOTS.some((slot) => mealFitsSlot(meal, slot));
 
   const { nutrition } = meal;
 
@@ -119,17 +182,12 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
       ]
     : [];
 
-  const handleAddToGroceryList = () => {
-    // In a real app, this would add items to the grocery list
-    // For now, we'll just show an alert
-    alert(`Added ${meal.ingredients.length} ingredients from "${meal.name}" to your grocery list!`);
-  };
-
   return (
+    <>
     <Modal open={open} onClose={onClose} aria-labelledby="meal-detail-title">
       <ModalContainer>
         <ModalHeader>
-          <IconButton onClick={onClose} size="small" aria-label="close">
+          <IconButton onClick={onClose} size={phone ? 'medium' : 'small'} aria-label="close">
             <CloseIcon />
           </IconButton>
         </ModalHeader>
@@ -142,10 +200,29 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
               size="small"
             />
             {!isGroupSameAsMealType(meal) && <Chip label={meal.group} size="small" variant="outlined" />}
-            <Chip label={`#${meal.number}`} size="small" variant="outlined" />
+            {!meal.isMine && <Chip label={`#${meal.number}`} size="small" variant="outlined" />}
+            {ownRecipe && (
+              <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
+                <Button size="small" startIcon={<EditIcon />} onClick={() => setEditorOpen(true)}>
+                  Edit
+                </Button>
+                <Button size="small" color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmDeleteOpen(true)}>
+                  Delete
+                </Button>
+              </Box>
+            )}
           </Box>
 
-          <Typography variant="h4" component="h2" id="meal-detail-title" sx={{ fontWeight: 700, mb: 2 }}>
+          <Typography
+            variant="h4"
+            component="h2"
+            id="meal-detail-title"
+            sx={(theme) => ({
+              fontWeight: 700,
+              mb: 2,
+              [theme.breakpoints.down('sm')]: { fontSize: '1.5rem', lineHeight: 1.25, mb: 1.5 },
+            })}
+          >
             {meal.name}
           </Typography>
 
@@ -205,7 +282,9 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
                       ? 'Estimate'
                       : nutrition.source === 'recipe'
                         ? 'From the recipe'
-                        : 'From the reel'
+                        : nutrition.source === 'mine'
+                          ? 'Your numbers'
+                          : 'From the reel'
                   }
                   size="small"
                   color={nutrition.source === 'estimate' ? 'warning' : 'default'}
@@ -250,14 +329,16 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
           <Section>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <SectionTitle variant="h5">Ingredients</SectionTitle>
-              <Button
-                variant="contained"
-                size="small"
-                startIcon={<AddShoppingCartIcon />}
-                onClick={handleAddToGroceryList}
-              >
-                Add to Grocery List
-              </Button>
+              {canPlan && !phone && (
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<EventAvailableIcon />}
+                  onClick={() => setAddToPlanOpen(true)}
+                >
+                  Add to plan
+                </Button>
+              )}
             </Box>
             <List dense>
               {meal.ingredients.map((ingredient, index) => {
@@ -299,12 +380,69 @@ export const MealDetailModal = ({ meal, open, onClose }: MealDetailModalProps) =
               </List>
             ) : (
               <Typography variant="body2" color="text.secondary">
-                No steps yet. Check the reel.
+                {meal.isMine ? 'No steps yet.' : 'No steps yet. Check the reel.'}
               </Typography>
             )}
           </Section>
         </ModalContent>
+
+        {canPlan && phone && (
+          <ModalFooter>
+            <Button
+              fullWidth
+              size="large"
+              variant="contained"
+              startIcon={<EventAvailableIcon />}
+              onClick={() => setAddToPlanOpen(true)}
+            >
+              Add to plan
+            </Button>
+          </ModalFooter>
+        )}
       </ModalContainer>
     </Modal>
+
+    {canPlan && (
+      <AddToPlanDialog
+        meal={meal}
+        open={addToPlanOpen}
+        onClose={() => setAddToPlanOpen(false)}
+        onAdded={setAddedMessage}
+      />
+    )}
+
+    {ownRecipe && (
+      <RecipeEditorDialog
+        open={editorOpen}
+        recipe={ownRecipe}
+        onClose={() => setEditorOpen(false)}
+      />
+    )}
+
+    <Dialog open={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)}>
+      <DialogTitle>Delete "{meal.name}"?</DialogTitle>
+      <DialogContent>
+        <DialogContentText>It also comes out of every week it's planned in. This can't be undone.</DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
+        <Button color="error" variant="contained" onClick={handleDelete}>
+          Delete
+        </Button>
+      </DialogActions>
+    </Dialog>
+
+    <Snackbar
+      open={addedMessage !== null}
+      autoHideDuration={4000}
+      onClose={() => setAddedMessage(null)}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      sx={{ bottom: { xs: ABOVE_BOTTOM_NAV, md: 24 } }}
+    >
+      <Alert severity="success" variant="filled" onClose={() => setAddedMessage(null)} sx={{ width: '100%' }}>
+        {addedMessage}
+      </Alert>
+    </Snackbar>
+    </>
   );
 };

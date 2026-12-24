@@ -2,7 +2,8 @@
 // calories is kcal; protein, carbs, fat, fiber are grams.
 export type NutritionBasis = 'per serving' | 'whole recipe';
 // reel: the reel stated it. recipe: the recipe page stated it. estimate: worked out from the ingredients.
-export type NutritionSource = 'reel' | 'recipe' | 'estimate';
+// mine: typed in by the user for a recipe they made in the app.
+export type NutritionSource = 'reel' | 'recipe' | 'estimate' | 'mine';
 
 export interface Nutrition {
   number: number;
@@ -10,8 +11,9 @@ export interface Nutrition {
   basis: NutritionBasis;
   source: NutritionSource;
   servings?: string;
-  calories: number;
-  protein: number;
+  /** Every built-in entry has calories and protein. A user's own recipe may leave either out. */
+  calories?: number;
+  protein?: number;
   carbs?: number;
   fat?: number;
   fiber?: number;
@@ -55,6 +57,15 @@ export const nutrition: Nutrition[] = [
   { number: 108, name: 'Crispy baked tofu', basis: 'per serving', source: 'estimate', calories: 120, protein: 10, carbs: 3, fat: 9, fiber: 1 },
   { number: 109, name: 'Veggie tofu scramble', basis: 'per serving', source: 'recipe', calories: 120, protein: 12, carbs: 7, fat: 7, fiber: 2 },
   { number: 110, name: 'Beef mapo tofu', basis: 'per serving', source: 'recipe', calories: 639, protein: 28.4, carbs: 14.2, fat: 53.7, note: 'Probably without the rice' },
+  { number: 111, name: 'Creamy baked salmon nori wrap', basis: 'per serving', source: 'reel', calories: 350, protein: 23, carbs: 20, fat: 21, note: 'From the original recipe with dairy' },
+  { number: 116, name: 'Apple chocolate cake', basis: 'per serving', source: 'reel', calories: 119, protein: 9, carbs: 12, fat: 5 },
+  { number: 124, name: 'Microwave protein brownie', basis: 'per serving', source: 'reel', calories: 312, protein: 49, note: 'From the original recipe with dairy' },
+  { number: 125, name: 'Dark chocolate cheesecake', basis: 'whole recipe', source: 'reel', protein: 75, note: 'From the original recipe with dairy' },
+  { number: 127, name: 'Iceberg Cheesecake', basis: 'per serving', source: 'reel', calories: 225, protein: 14, carbs: 8, fat: 15, note: 'From the original recipe with dairy' },
+  { number: 129, name: 'Oreo-style brookie', basis: 'per serving', source: 'reel', calories: 190, protein: 19, note: 'From the original recipe with dairy' },
+  { number: 130, name: 'Oreo-style protein cheesecake', basis: 'per serving', source: 'reel', calories: 206, protein: 24, carbs: 20, fat: 4, note: 'From the original recipe with dairy' },
+  { number: 132, name: 'Protein cookies', basis: 'whole recipe', source: 'reel', protein: 60 },
+  { number: 133, name: 'High-protein chocolate brownies', basis: 'per serving', source: 'reel', calories: 99, protein: 11, carbs: 8, fat: 2, note: 'From the original recipe with dairy' },
 ];
 
 export const nutritionByNumber = new Map<number, Nutrition>(nutrition.map((n) => [n.number, n]));

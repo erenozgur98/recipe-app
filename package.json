@@ -2,7 +2,7 @@
   "name": "weekly-eats",
   "version": "1.0.0",
   "private": true,
-  "homepage": "https://erenozgur98.github.io/recipe-app",
+  "proxy": "http://localhost:8787",
   "dependencies": {
     "@emotion/react": "^11.11.4",
     "@emotion/styled": "^11.11.5",
@@ -22,8 +22,8 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d build"
+    "dev:worker": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
   },
   "browserslist": {
     "production": [
@@ -38,6 +38,7 @@
     ]
   },
   "devDependencies": {
-    "gh-pages": "^6.3.0"
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "wrangler": "^4.177.0"
   }
 }

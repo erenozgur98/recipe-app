@@ -143,3 +143,7 @@ vite.config.ts.timestamp-*
 .vite/
 
 .claude/
+
+# Cloudflare Wrangler (local D1 data, local secrets)
+.wrangler/
+.dev.vars
