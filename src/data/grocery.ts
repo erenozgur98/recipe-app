@@ -225,6 +225,7 @@ export const GROCERY_LIST = {
     'dairy-free peanut butter cups',
     'marshmallow fluff',
     'pork-free marshmallows',
+    'light corn syrup',
   ],
   Spices: [
     'salt',

@@ -66,6 +66,7 @@ export const nutrition: Nutrition[] = [
   { number: 130, name: 'Oreo-style protein cheesecake', basis: 'per serving', source: 'reel', calories: 206, protein: 24, carbs: 20, fat: 4, note: 'From the original recipe with dairy' },
   { number: 132, name: 'Protein cookies', basis: 'whole recipe', source: 'reel', protein: 60 },
   { number: 133, name: 'High-protein chocolate brownies', basis: 'per serving', source: 'reel', calories: 99, protein: 11, carbs: 8, fat: 2, note: 'From the original recipe with dairy' },
+  { number: 140, name: 'Dairy-free caramel apples', basis: 'per serving', source: 'estimate', calories: 320, protein: 1, carbs: 56, fat: 12, fiber: 4, note: 'Without toppings, if all the caramel is used' },
 ];
 
 export const nutritionByNumber = new Map<number, Nutrition>(nutrition.map((n) => [n.number, n]));

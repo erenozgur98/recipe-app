@@ -5,6 +5,7 @@ import { UserRecipe, UserRecipeInput } from './data/userRecipes';
 import { Store } from './data/stores';
 import { OwnGroceryItem } from './data/groceryItems';
 import { GroceryCategory } from './data/grocery';
+import { PantryEntry } from './data/pantry';
 
 export interface ServerState {
   email: string;
@@ -12,6 +13,7 @@ export interface ServerState {
   recipes: UserRecipe[];
   stores: Store[];
   groceryItems: OwnGroceryItem[];
+  pantry: PantryEntry[];
 }
 
 export interface StoreSettings {
@@ -97,6 +99,8 @@ export const api = {
     request<{ name: string }>('POST', '/grocery-items', { name, category }),
 
   deleteGroceryItem: (name: string) => request<unknown>('DELETE', `/grocery-items/${segment(name)}`),
+
+  setPantry: (entries: PantryEntry[]) => request<unknown>('PUT', '/pantry', { entries }),
 
   addStoreItem: (storeId: string, item: string) =>
     request<unknown>('PUT', `/stores/${segment(storeId)}/items/${segment(item)}`),

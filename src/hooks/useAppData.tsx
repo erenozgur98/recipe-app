@@ -1,4 +1,5 @@
-// Loads the signed-in person's weeks, meal picks, grocery checkmarks, own recipes and stores from the Worker,
+// Loads the signed-in person's weeks, meal picks, grocery checkmarks, own recipes, stores, own grocery items
+// and pantry from the Worker,
 // and saves every change. Changes show right away and are sent to the server one at a time, in order.
 // The data is loaded again when the tab comes back into view, so edits from another device show up.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
@@ -27,6 +28,7 @@ import {
 } from '../data/plan';
 import { MAX_STORES, Store, cleanStoreName, cleanStores } from '../data/stores';
 import { MAX_OWN_ITEMS, OwnGroceryItem, cleanOwnItem, cleanOwnItems, mergeExtraItems } from '../data/groceryItems';
+import { PantryEntry, PantryStatus, cleanPantryEntries } from '../data/pantry';
 
 // Keys from when the data lived only in this browser. Read once, then left alone.
 const OLD_WEEK_KEY = 'weekly-eats-week-plan-v1';
@@ -74,6 +76,12 @@ interface AppDataContextValue {
   setStoreShowCategories: (storeId: string, show: boolean) => void;
   /** The order items are picked up at this store. */
   setStoreOrder: (storeId: string, order: string[]) => void;
+  /** What this person has at home, by item name. Items not in it aren't tracked yet. */
+  pantry: Map<string, PantryEntry>;
+  /** Marks items as have, low or out. */
+  setPantryStatus: (items: string[], status: PantryStatus) => void;
+  /** A new staple starts as "have". */
+  setStaple: (item: string, staple: boolean) => void;
   /** Saves a new recipe and returns its number. Throws with a readable message if the server says no. */
   createRecipe: (recipe: UserRecipeInput) => Promise<number>;
   updateRecipe: (number: number, recipe: UserRecipeInput) => void;
@@ -102,7 +110,7 @@ const readJson = (key: string): unknown => {
 
 const cleanState = (
   state: ServerState
-): { weeks: SavedWeek[]; recipes: UserRecipe[]; stores: Store[]; ownItems: OwnGroceryItem[] } => {
+): { weeks: SavedWeek[]; recipes: UserRecipe[]; stores: Store[]; ownItems: OwnGroceryItem[]; pantry: PantryEntry[] } => {
   const recipes = cleanStoredRecipes(state.recipes);
   const lookup = makeMealLookup(recipes);
   const ownItems = cleanOwnItems(state.groceryItems);
@@ -110,6 +118,7 @@ const cleanState = (
   return {
     recipes,
     ownItems,
+    pantry: cleanPantryEntries(state.pantry, customItems),
     stores: cleanStores(state.stores, customItems),
     weeks: state.weeks.map((week) => ({
       id: week.id,
@@ -157,6 +166,7 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
   const [recipes, setRecipesState] = useState<UserRecipe[]>([]);
   const [stores, setStoresState] = useState<Store[]>([]);
   const [ownItems, setOwnItemsState] = useState<OwnGroceryItem[]>([]);
+  const [pantryEntries, setPantryState] = useState<PantryEntry[]>([]);
   const [storedWeekId, setStoredWeekId] = useState<string | null>(() => localStorage.getItem(CURRENT_WEEK_KEY));
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -165,6 +175,7 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
   const recipesRef = useRef<UserRecipe[]>([]);
   const storesRef = useRef<Store[]>([]);
   const ownItemsRef = useRef<OwnGroceryItem[]>([]);
+  const pantryRef = useRef<PantryEntry[]>([]);
   const readyRef = useRef(false);
   // Goes up on every local change, so a load that started before the change doesn't overwrite it.
   const changeCountRef = useRef(0);
@@ -192,6 +203,11 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
     setOwnItemsState(next);
   }, []);
 
+  const setPantryEntries = useCallback((next: PantryEntry[]) => {
+    pantryRef.current = next;
+    setPantryState(next);
+  }, []);
+
   const updateStore = useCallback(
     (storeId: string, change: (store: Store) => Store) => {
       setStores(storesRef.current.map((store) => (store.id === storeId ? change(store) : store)));
@@ -212,10 +228,11 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
       setEmail(state.email);
       setRecipes(cleaned.recipes);
       setOwnItems(cleaned.ownItems);
+      setPantryEntries(cleaned.pantry);
       setStores(cleaned.stores);
       setWeeks(cleaned.weeks);
     },
-    [setRecipes, setOwnItems, setStores, setWeeks]
+    [setRecipes, setOwnItems, setPantryEntries, setStores, setWeeks]
   );
 
   const reload = useCallback(async () => {
@@ -362,6 +379,40 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
     [save, updateWeek]
   );
 
+  // Saves pantry entries: shows them right away, then sends them in one request.
+  const updatePantry = useCallback(
+    (changes: PantryEntry[]) => {
+      if (changes.length === 0) return;
+      const byItem = new Map(pantryRef.current.map((entry) => [entry.item, entry]));
+      changes.forEach((entry) => byItem.set(entry.item, entry));
+      setPantryEntries(Array.from(byItem.values()));
+      save(() => api.setPantry(changes));
+    },
+    [save, setPantryEntries]
+  );
+
+  const setPantryStatus = useCallback(
+    (items: string[], status: PantryStatus) => {
+      const current = new Map(pantryRef.current.map((entry) => [entry.item, entry]));
+      updatePantry(
+        Array.from(new Set(items))
+          .filter((item) => current.get(item)?.status !== status)
+          .map((item) => ({ item, status, staple: current.get(item)?.staple ?? false }))
+      );
+    },
+    [updatePantry]
+  );
+
+  const setStaple = useCallback(
+    (item: string, staple: boolean) => {
+      const current = pantryRef.current.find((entry) => entry.item === item);
+      updatePantry([{ item, staple, status: current?.status ?? 'have' }]);
+    },
+    [updatePantry]
+  );
+
+  // Checking something off on the grocery list means you bought it, so it's in the pantry now.
+  // Unchecking leaves the pantry alone, so a mistap doesn't lose anything.
   const setItemChecked = useCallback(
     (weekId: string, item: string, isChecked: boolean) => {
       updateWeek(weekId, (week) => {
@@ -369,8 +420,9 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
         return { ...week, checked: isChecked ? [...others, item] : others };
       });
       save(() => (isChecked ? api.checkItem(weekId, item) : api.uncheckItem(weekId, item)));
+      if (isChecked) setPantryStatus([item], 'have');
     },
-    [save, updateWeek]
+    [save, setPantryStatus, updateWeek]
   );
 
   const checkItems = useCallback(
@@ -378,8 +430,9 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
       if (items.length === 0) return;
       updateWeek(weekId, (week) => ({ ...week, checked: Array.from(new Set([...week.checked, ...items])) }));
       save(() => api.checkItems(weekId, items));
+      setPantryStatus(items, 'have');
     },
-    [save, updateWeek]
+    [save, setPantryStatus, updateWeek]
   );
 
   const clearAllChecked = useCallback(
@@ -534,10 +587,15 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
     [recipes, ownItems]
   );
 
+  const pantry = useMemo(() => new Map(pantryEntries.map((entry) => [entry.item, entry])), [pantryEntries]);
+
   const clearSaveError = useCallback(() => setSaveError(null), []);
 
   const value = useMemo<AppDataContextValue>(
     () => ({
+      pantry,
+      setPantryStatus,
+      setStaple,
       ownItems,
       addGroceryItem,
       deleteGroceryItem,
@@ -571,6 +629,9 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
       clearAllChecked,
     }),
     [
+      pantry,
+      setPantryStatus,
+      setStaple,
       ownItems,
       addGroceryItem,
       deleteGroceryItem,

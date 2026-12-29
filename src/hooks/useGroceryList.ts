@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { GROCERY_LIST, GROCERY_CATEGORIES, GroceryCategory, GroceryItemName } from '../data/grocery';
+import { PantryEntry, PantryStatus } from '../data/pantry';
 import { useAppData } from './useAppData';
 import { PlannedMeal, useWeekPlan } from './useWeekPlan';
 
@@ -31,7 +32,39 @@ export interface GroceryItem {
   storeIds: string[];
   /** Added to the list by the person (not built in or from a recipe), so it can be deleted. */
   isOwn: boolean;
+  /** Pantry status, or undefined if it isn't tracked yet. */
+  pantryStatus?: PantryStatus;
+  section: GrocerySection;
 }
+
+/**
+ * Where an item goes in the Planned meals view:
+ * main: the meals need it and you don't have it (or you checked it off this week)
+ * restock: no meal needs it, but you marked it out in the pantry (or checked it off this week)
+ * maybe: you're running low on it
+ * have: the meals need it and you already have it
+ * The Full list puts everything in main.
+ */
+export type GrocerySection = 'main' | 'restock' | 'maybe' | 'have';
+
+const getSection = (
+  view: GroceryView,
+  needed: boolean,
+  checked: boolean,
+  entry: PantryEntry | undefined
+): GrocerySection | null => {
+  if (view === 'all') return 'main';
+  const status = entry?.status;
+  if (needed) {
+    if (checked) return 'main';
+    if (status === 'have') return 'have';
+    if (status === 'low') return 'maybe';
+    return 'main';
+  }
+  if (checked || status === 'out') return 'restock';
+  if (status === 'low') return 'maybe';
+  return null;
+};
 
 export interface GroupedGroceryItems {
   category: GroceryCategory;
@@ -115,7 +148,7 @@ export const getStoreItemsInOrder = (
 /** The grocery list for one week. Checkmarks are saved per week (see useAppData). */
 export const useGroceryList = (view: GroceryView, weekId: string | null, storeFilter: StoreFilter = ALL_STORES) => {
   const { plannedMeals, week } = useWeekPlan(weekId);
-  const { setItemChecked, checkItems, clearAllChecked, customGroceryItems, stores, ownItems } = useAppData();
+  const { setItemChecked, checkItems, clearAllChecked, customGroceryItems, stores, ownItems, pantry } = useAppData();
 
   const checkedItems = useMemo(() => new Set(week?.checked ?? []), [week]);
   const ownNames = useMemo(() => new Set(ownItems.map((item) => item.name)), [ownItems]);
@@ -147,36 +180,56 @@ export const useGroceryList = (view: GroceryView, weekId: string | null, storeFi
     [storeFilter, storesByItem]
   );
 
-  // Every item to show, in the usual order (or the picked store's order). The week view keeps only items the
-  // planned meals use.
-  const groceryItems: GroceryItem[] = useMemo(
+  // Every item to show, in the usual order (or the picked store's order), each in its section. The Planned meals
+  // view keeps items the meals use, plus pantry items marked out or low.
+  const allItems: GroceryItem[] = useMemo(
     () =>
       sortByStoreOrder(
-        getUsualOrder(customGroceryItems)
-          .filter(({ name }) => (view === 'all' || weekUses.has(name)) && matchesStore(name))
-          .map(({ name, category }) => ({
-            id: name,
-            name,
-            category,
-            checked: checkedItems.has(name),
-            uses: view === 'week' ? weekUses.get(name) ?? [] : [],
-            storeIds: storesByItem.get(name) ?? [],
-            isOwn: ownNames.has(name),
-          })),
+        getUsualOrder(customGroceryItems).flatMap(({ name, category }) => {
+          const checked = checkedItems.has(name);
+          const entry = pantry.get(name);
+          const section = getSection(view, weekUses.has(name), checked, entry);
+          if (!section || !matchesStore(name)) return [];
+          return [
+            {
+              id: name,
+              name,
+              category,
+              checked,
+              uses: view === 'week' ? weekUses.get(name) ?? [] : [],
+              storeIds: storesByItem.get(name) ?? [],
+              isOwn: ownNames.has(name),
+              pantryStatus: entry?.status,
+              section,
+            },
+          ];
+        }),
         storeOrder
       ),
-    [checkedItems, customGroceryItems, matchesStore, ownNames, storeOrder, storesByItem, view, weekUses]
+    [checkedItems, customGroceryItems, matchesStore, ownNames, pantry, storeOrder, storesByItem, view, weekUses]
   );
+
+  const inSection = useCallback(
+    (section: GrocerySection) => sinkChecked(allItems.filter((item) => item.section === section)),
+    [allItems]
+  );
+
+  // What's left to buy: everything except what you already have.
+  const groceryItems = useMemo(() => allItems.filter((item) => item.section !== 'have'), [allItems]);
+  const mainItems = useMemo(() => allItems.filter((item) => item.section === 'main'), [allItems]);
 
   // Grouped by heading. With a store order, a heading comes where its first item is in that order.
   const groupedItems: GroupedGroceryItems[] = useMemo(() => {
     const groups = new Map<GroceryCategory, GroceryItem[]>();
-    groceryItems.forEach((item) => groups.set(item.category, [...(groups.get(item.category) ?? []), item]));
+    mainItems.forEach((item) => groups.set(item.category, [...(groups.get(item.category) ?? []), item]));
     return Array.from(groups, ([category, items]) => ({ category, items: sinkChecked(items) }));
-  }, [groceryItems]);
+  }, [mainItems]);
 
   // One list without headings.
-  const flatItems = useMemo(() => sinkChecked(groceryItems), [groceryItems]);
+  const flatItems = useMemo(() => sinkChecked(mainItems), [mainItems]);
+  const restockItems = useMemo(() => inSection('restock'), [inSection]);
+  const maybeItems = useMemo(() => inSection('maybe'), [inSection]);
+  const haveItems = useMemo(() => inSection('have'), [inSection]);
 
   const toggleItem = useCallback(
     (itemId: string) => {
@@ -203,6 +256,9 @@ export const useGroceryList = (view: GroceryView, weekId: string | null, storeFi
     groceryItems,
     groupedItems,
     flatItems,
+    restockItems,
+    maybeItems,
+    haveItems,
     toggleItem,
     clearChecked,
     resetAll,

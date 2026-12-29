@@ -40,11 +40,16 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FreeBreakfastIcon from '@mui/icons-material/FreeBreakfast';
 import LunchDiningIcon from '@mui/icons-material/LunchDining';
 import DinnerDiningIcon from '@mui/icons-material/DinnerDining';
+import KitchenIcon from '@mui/icons-material/Kitchen';
+import LocalDiningIcon from '@mui/icons-material/LocalDining';
+import { useNavigate } from 'react-router-dom';
 import { DAYS, Day, Meal, PlannerSlot, PLANNER_SLOTS, TOTAL_WEEK_SLOTS } from '../data/meals';
 import { MAX_MEALS_PER_SLOT, MAX_PEOPLE, MAX_WEEKS, MAX_WEEK_NAME_LENGTH } from '../data/plan';
+import { checkPantry, getMealItems } from '../data/pantry';
 import { MealCard } from '../components/MealCard';
 import { MealDetailModal } from '../components/MealDetailModal';
 import { MealPickerDialog } from '../components/MealPickerDialog';
+import { CookedDialog } from '../components/CookedDialog';
 import { useAppData } from '../hooks/useAppData';
 import { summarizeWeek, useWeekPlan } from '../hooks/useWeekPlan';
 import { getMealTypeColor } from '../theme';
@@ -304,12 +309,20 @@ interface PickerTarget {
 }
 
 export const WeeklyPlanner = () => {
-  const { weeks, setCurrentWeekId, addWeek, renameWeek, deleteWeek, getMeal } = useAppData();
+  const navigate = useNavigate();
+  const { weeks, setCurrentWeekId, addWeek, renameWeek, deleteWeek, getMeal, pantry } = useAppData();
   const [openWeekId, setOpenWeekId] = useState<string | null>(null);
   // Phones show one day at a time, starting on today. JS counts days from Sunday, DAYS starts on Monday.
   const [phoneDay, setPhoneDay] = useState<Day>(() => DAYS[(new Date().getDay() + 6) % 7]);
-  const { week, getSlotMeals, addMeal, replaceMeal, removeMeal, setPeople, filledSlots, weekProtein } =
+  const { week, getSlotMeals, addMeal, replaceMeal, removeMeal, setPeople, filledSlots, weekProtein, plannedMeals } =
     useWeekPlan(openWeekId);
+  // How many of the week's ingredients the pantry has (low counts as having it).
+  const weekPantry = checkPantry(
+    plannedMeals.flatMap(({ meal }) => getMealItems(meal.ingredients)),
+    pantry
+  );
+  const weekHaveCount = weekPantry.total - weekPantry.missing.length;
+  const [cookedMeal, setCookedMeal] = useState<Meal | null>(null);
 
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -416,6 +429,7 @@ export const WeeklyPlanner = () => {
             onClick={() => handleMealClick(meal)}
             compact
             hideTypeChip={phone && meal.mealType === slot}
+            pantryCheck={checkPantry(getMealItems(meal.ingredients), pantry)}
             footer={
               <CardControls>
                 <Box sx={{ display: 'flex', alignItems: 'center' }}>
@@ -443,6 +457,11 @@ export const WeeklyPlanner = () => {
                   </IconButton>
                 </Box>
                 <Box sx={{ display: 'flex' }}>
+                  <Tooltip title="Cooked it" arrow>
+                    <IconButton onClick={() => setCookedMeal(meal)} aria-label={`Cooked ${meal.name}`}>
+                      <LocalDiningIcon />
+                    </IconButton>
+                  </Tooltip>
                   <Tooltip title="Change" arrow>
                     <IconButton onClick={() => setPickerTarget({ day, slot, index })} aria-label={`Change ${meal.name}`}>
                       <EditIcon />
@@ -678,6 +697,7 @@ export const WeeklyPlanner = () => {
           </Typography>
           <Typography variant="caption" component="p" color="text.secondary">
             {filledSlots}/{TOTAL_WEEK_SLOTS} meals planned
+            {weekPantry.total > 0 && ` · have ${weekHaveCount}/${weekPantry.total} ingredients`}
           </Typography>
         </Box>
         <Chip
@@ -710,6 +730,19 @@ export const WeeklyPlanner = () => {
           <Typography variant="body1" color="text.secondary">
             {filledSlots}/{TOTAL_WEEK_SLOTS} meals planned
           </Typography>
+          {weekPantry.total > 0 && (
+            <Tooltip title="Open the grocery list to see what's missing" arrow>
+              <Chip
+                icon={<KitchenIcon />}
+                label={`You have ${weekHaveCount} of ${weekPantry.total} ingredients`}
+                color={weekPantry.missing.length === 0 ? 'success' : 'warning'}
+                variant="outlined"
+                size="small"
+                onClick={() => navigate('/grocery')}
+                sx={{ mt: 1, fontWeight: 600 }}
+              />
+            </Tooltip>
+          )}
         </Box>
         <Tooltip title="Your protein for the week: each meal once per slot, from per-serving numbers only" arrow>
           <Badge badgeContent="Weekly" color="secondary" sx={{ '& .MuiBadge-badge': { top: -5, right: -10 } }}>
@@ -841,6 +874,8 @@ export const WeeklyPlanner = () => {
       </Box>
 
       <MealDetailModal meal={selectedMeal} open={modalOpen} onClose={handleCloseModal} />
+
+      <CookedDialog meal={cookedMeal} open={cookedMeal !== null} onClose={() => setCookedMeal(null)} />
 
       <MealPickerDialog
         open={pickerTarget !== null}

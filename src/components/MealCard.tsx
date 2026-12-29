@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { styled } from '@mui/material/styles';
+import { alpha, styled } from '@mui/material/styles';
+import KitchenIcon from '@mui/icons-material/Kitchen';
 import Divider from '@mui/material/Divider';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -12,6 +13,7 @@ import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Meal, MealType, isGroupSameAsMealType } from '../data/meals';
 import { getMealTypeColor } from '../theme';
+import { PantryCheck } from '../data/pantry';
 
 // Cook times longer than this don't fit on the card. The full text is in the modal.
 const MAX_CARD_COOK_TIME_LENGTH = 25;
@@ -27,7 +29,40 @@ interface MealCardProps {
   footer?: ReactNode;
   /** Leaves out the meal type chip, for planner slots that already say it. */
   hideTypeChip?: boolean;
+  /** Shows whether the pantry has everything this meal needs. */
+  pantryCheck?: PantryCheck;
 }
+
+/** "Have everything" or "Missing 3", for planned meals. */
+export const PantryBadge = ({ check }: { check: PantryCheck }) => {
+  if (check.total === 0) return null;
+  const complete = check.missing.length === 0;
+  const label = complete
+    ? check.low.length > 0
+      ? `Have everything (${check.low.length} low)`
+      : 'Have everything'
+    : `Missing ${check.missing.length}`;
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        fontSize: '0.75rem',
+        fontWeight: 600,
+        px: 0.75,
+        py: 0.25,
+        borderRadius: 1,
+        color: complete ? 'success.dark' : 'warning.dark',
+        bgcolor: (theme) => alpha(complete ? theme.palette.success.main : theme.palette.warning.main, 0.12),
+      }}
+    >
+      <KitchenIcon sx={{ fontSize: 14 }} />
+      {label}
+    </Box>
+  );
+};
 
 const StyledCard = styled(Card)(({ theme }) => ({
   height: '100%',
@@ -82,7 +117,7 @@ const GroupChip = styled(Chip)(({ theme }) => ({
   },
 }));
 
-export const MealCard = ({ meal, onClick, compact = false, footer, hideTypeChip = false }: MealCardProps) => {
+export const MealCard = ({ meal, onClick, compact = false, footer, hideTypeChip = false, pantryCheck }: MealCardProps) => {
   const { nutrition } = meal;
   const showCookTime =
     !compact && !!meal.cookTime && meal.cookTime.length <= MAX_CARD_COOK_TIME_LENGTH;
@@ -155,6 +190,11 @@ export const MealCard = ({ meal, onClick, compact = false, footer, hideTypeChip 
           {showGroup && (
             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 1 }}>
               <GroupChip label={meal.group} size="small" />
+            </Box>
+          )}
+          {pantryCheck && pantryCheck.total > 0 && (
+            <Box sx={{ mt: 1 }}>
+              <PantryBadge check={pantryCheck} />
             </Box>
           )}
         </CardContent>

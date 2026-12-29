@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { alpha, styled } from '@mui/material/styles';
 import LinearProgress from '@mui/material/LinearProgress';
 import Box from '@mui/material/Box';
@@ -38,6 +38,7 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
+import KitchenIcon from '@mui/icons-material/Kitchen';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -180,6 +181,59 @@ const EmptyState = styled(Box)(({ theme }) => ({
   color: theme.palette.text.secondary,
 }));
 
+interface PantrySectionProps {
+  title: string;
+  note: string;
+  count: number;
+  children: ReactNode;
+  /** Sections with onToggle can fold away. The others are always open. */
+  open?: boolean;
+  onToggle?: () => void;
+  /** Grey instead of orange, for things you don't need to buy. */
+  muted?: boolean;
+}
+
+// The pantry sections under the Planned meals list: Restock, Maybe and Already have.
+const PantrySection = ({ title, note, count, children, open = true, onToggle, muted = false }: PantrySectionProps) => (
+  <CategorySection elevation={1}>
+    <Box
+      onClick={onToggle}
+      sx={{
+        px: 2,
+        py: 1.25,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 1,
+        bgcolor: (theme) => alpha(muted ? theme.palette.grey[500] : theme.palette.warning.main, 0.12),
+        cursor: onToggle ? 'pointer' : 'default',
+        userSelect: 'none',
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+        <KitchenIcon fontSize="small" color={muted ? 'action' : 'warning'} />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+            {title}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {note}
+          </Typography>
+        </Box>
+      </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Chip label={count} size="small" />
+        {onToggle && (open ? <ExpandLessIcon /> : <ExpandMoreIcon />)}
+      </Box>
+    </Box>
+    <Collapse in={open} timeout="auto" unmountOnExit>
+      <List dense disablePadding>
+        {children}
+      </List>
+    </Collapse>
+  </CategorySection>
+);
+
 export const GroceryList = () => {
   const navigate = useNavigate();
   const [view, setView] = useState<GroceryView>('week');
@@ -193,6 +247,7 @@ export const GroceryList = () => {
     setStoreShowCategories,
     ownItems,
     deleteGroceryItem,
+    setPantryStatus,
   } = useAppData();
   const currentWeekName = weeks.find((week) => week.id === currentWeekId)?.name ?? 'this week';
 
@@ -249,6 +304,9 @@ export const GroceryList = () => {
   const {
     groupedItems,
     flatItems,
+    restockItems,
+    maybeItems,
+    haveItems,
     toggleItem,
     clearChecked,
     resetAll,
@@ -257,6 +315,10 @@ export const GroceryList = () => {
     remainingCount,
     plannedMealCount,
   } = useGroceryList(view, currentWeekId, storeFilter);
+  // "Already have" starts folded away.
+  const [haveOpen, setHaveOpen] = useState(false);
+  const nothingToShow =
+    groupedItems.length === 0 && restockItems.length === 0 && maybeItems.length === 0 && haveItems.length === 0;
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
     () => new Set(GROCERY_CATEGORIES)
@@ -295,6 +357,15 @@ export const GroceryList = () => {
     const usesText = item.uses.length > 0 ? item.uses.map(formatUse).join(' · ') : '';
     // Only in the all-stores view. In a single store's view every item is at that store.
     const storesText = storeFilter === ALL_STORES ? storeNames(item.storeIds) : '';
+    // In the "Already have" section every item is in the pantry, so it doesn't need saying.
+    const pantryText =
+      item.pantryStatus === 'low'
+        ? 'Running low'
+        : item.pantryStatus === 'out'
+          ? 'Out at home'
+          : item.pantryStatus === 'have' && item.section !== 'have'
+            ? 'In pantry'
+            : '';
     return (
       <Box key={item.id}>
         {index > 0 && <Divider />}
@@ -302,15 +373,22 @@ export const GroceryList = () => {
           checked={item.checked}
           disablePadding
           secondaryAction={
-            <IconButton
-              edge="end"
-              aria-label={`stores for ${item.name}`}
-              onClick={(event) => setStoreMenu({ anchor: event.currentTarget, item: item.name })}
-              color={item.storeIds.length > 0 ? 'primary' : 'default'}
-            >
-              {item.storeIds.length > 0 ? <StorefrontIcon /> : <StorefrontOutlinedIcon />}
-            </IconButton>
+            item.section === 'have' ? (
+              <Button size="small" onClick={() => setPantryStatus([item.name], 'out')}>
+                Need more
+              </Button>
+            ) : (
+              <IconButton
+                edge="end"
+                aria-label={`stores for ${item.name}`}
+                onClick={(event) => setStoreMenu({ anchor: event.currentTarget, item: item.name })}
+                color={item.storeIds.length > 0 ? 'primary' : 'default'}
+              >
+                {item.storeIds.length > 0 ? <StorefrontIcon /> : <StorefrontOutlinedIcon />}
+              </IconButton>
+            )
           }
+          sx={item.section === 'have' ? { '& .MuiListItemButton-root': { pr: 12 } } : undefined}
         >
           <ListItemButton onClick={() => toggleItem(item.id)} sx={{ py: { xs: 1, sm: 0.5 } }}>
             <ListItemIcon sx={{ minWidth: 40 }}>
@@ -320,11 +398,25 @@ export const GroceryList = () => {
               checked={item.checked}
               primary={item.name}
               secondary={
-                usesText || storesText ? (
+                usesText || storesText || pantryText ? (
                   <>
                     {usesText && (
                       <Box component="span" sx={{ display: 'block' }}>
                         {usesText}
+                      </Box>
+                    )}
+                    {pantryText && (
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.5,
+                          color: item.pantryStatus === 'have' ? 'success.main' : 'warning.dark',
+                        }}
+                      >
+                        <KitchenIcon sx={{ fontSize: 14 }} />
+                        {pantryText}
                       </Box>
                     )}
                     {storesText && (
@@ -557,7 +649,7 @@ export const GroceryList = () => {
         </Box>
       </Box>
 
-      {groupedItems.length === 0 ? (
+      {nothingToShow ? (
         <EmptyState>
           <ShoppingCartIcon sx={{ fontSize: 64, mb: 2, opacity: 0.3 }} />
           {view === 'week' && plannedMealCount === 0 ? (
@@ -647,11 +739,41 @@ export const GroceryList = () => {
         })
       ) : (
         // Headings off: one list, in the store's order if it has one.
-        <CategorySection elevation={1}>
-          <List dense disablePadding>
-            {flatItems.map(renderItem)}
-          </List>
-        </CategorySection>
+        flatItems.length > 0 && (
+          <CategorySection elevation={1}>
+            <List dense disablePadding>
+              {flatItems.map(renderItem)}
+            </List>
+          </CategorySection>
+        )
+      )}
+
+      {/* Planned meals only: extra sections from the pantry */}
+      {restockItems.length > 0 && (
+        <PantrySection
+          title="Restock"
+          note="Marked out in your pantry"
+          count={restockItems.filter((item) => !item.checked).length}
+        >
+          {restockItems.map(renderItem)}
+        </PantrySection>
+      )}
+      {maybeItems.length > 0 && (
+        <PantrySection title="Maybe" note="Running low at home" count={maybeItems.filter((item) => !item.checked).length}>
+          {maybeItems.map(renderItem)}
+        </PantrySection>
+      )}
+      {haveItems.length > 0 && (
+        <PantrySection
+          title="Already have"
+          note="Your meals use these and your pantry has them"
+          count={haveItems.length}
+          open={haveOpen}
+          onToggle={() => setHaveOpen((prev) => !prev)}
+          muted
+        >
+          {haveItems.map(renderItem)}
+        </PantrySection>
       )}
 
       <Menu

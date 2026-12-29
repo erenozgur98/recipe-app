@@ -12,6 +12,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
+import KitchenIcon from '@mui/icons-material/Kitchen';
 import { BOTTOM_NAV_HEIGHT } from './mobile';
 
 const StyledAppBar = styled(AppBar)(({ theme }) => ({
@@ -126,6 +127,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: 'Weekly Plan', shortLabel: 'Plan', path: '/', icon: <CalendarMonthIcon /> },
   { label: 'Grocery List', shortLabel: 'Groceries', path: '/grocery', icon: <ShoppingCartIcon /> },
+  { label: 'Pantry', shortLabel: 'Pantry', path: '/pantry', icon: <KitchenIcon /> },
   { label: 'All Recipes', shortLabel: 'Recipes', path: '/recipes', icon: <RestaurantMenuIcon /> },
 ];
 

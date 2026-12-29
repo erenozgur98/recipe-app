@@ -23,8 +23,16 @@ import DialogActions from '@mui/material/DialogActions';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useState } from 'react';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import LocalDiningIcon from '@mui/icons-material/LocalDining';
+import Tooltip from '@mui/material/Tooltip';
 import { AddToPlanDialog } from './AddToPlanDialog';
 import { RecipeEditorDialog } from './RecipeEditorDialog';
+import { CookedDialog } from './CookedDialog';
+import { PantryBadge } from './MealCard';
+import { checkPantry, getMealItems } from '../data/pantry';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { Meal, MealType, PLANNER_SLOTS, isGroupSameAsMealType, mealFitsSlot } from '../data/meals';
 import { useAppData } from '../hooks/useAppData';
@@ -148,7 +156,8 @@ const StepNumber = styled(Box)(({ theme }) => ({
 }));
 
 export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailModalProps) => {
-  const { getMeal, recipes, deleteRecipe } = useAppData();
+  const { getMeal, recipes, deleteRecipe, pantry } = useAppData();
+  const [cookedOpen, setCookedOpen] = useState(false);
   const [addToPlanOpen, setAddToPlanOpen] = useState(false);
   const [addedMessage, setAddedMessage] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -171,6 +180,32 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
   const canPlan = PLANNER_SLOTS.some((slot) => mealFitsSlot(meal, slot));
 
   const { nutrition } = meal;
+  const pantryCheck = checkPantry(getMealItems(meal.ingredients), pantry);
+
+  // A mark next to each ingredient: have it, running low, or missing. Water has none.
+  const pantryMark = (name: string) => {
+    if (name === 'water') return null;
+    const status = pantry.get(name)?.status;
+    if (status === 'have') {
+      return (
+        <Tooltip title="In your pantry" arrow>
+          <CheckCircleIcon sx={{ fontSize: 18, color: 'success.main' }} aria-label="in your pantry" />
+        </Tooltip>
+      );
+    }
+    if (status === 'low') {
+      return (
+        <Tooltip title="Running low" arrow>
+          <ErrorOutlineIcon sx={{ fontSize: 18, color: 'warning.main' }} aria-label="running low" />
+        </Tooltip>
+      );
+    }
+    return (
+      <Tooltip title={status === 'out' ? 'Out at home' : 'Not in your pantry'} arrow>
+        <RadioButtonUncheckedIcon sx={{ fontSize: 18, color: 'text.disabled' }} aria-label="missing" />
+      </Tooltip>
+    );
+  };
 
   const nutritionValues: { label: string; value?: number; unit: string }[] = nutrition
     ? [
@@ -327,24 +362,45 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
           )}
 
           <Section>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
               <SectionTitle variant="h5">Ingredients</SectionTitle>
-              {canPlan && !phone && (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<EventAvailableIcon />}
-                  onClick={() => setAddToPlanOpen(true)}
-                >
-                  Add to plan
-                </Button>
+              {!phone && (
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<LocalDiningIcon />}
+                    onClick={() => setCookedOpen(true)}
+                  >
+                    Cooked it
+                  </Button>
+                  {canPlan && (
+                    <Button
+                      variant="contained"
+                      size="small"
+                      startIcon={<EventAvailableIcon />}
+                      onClick={() => setAddToPlanOpen(true)}
+                    >
+                      Add to plan
+                    </Button>
+                  )}
+                </Box>
               )}
             </Box>
+            {pantryCheck.total > 0 && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+                <PantryBadge check={pantryCheck} />
+                <Typography variant="caption" color="text.secondary">
+                  You have {pantryCheck.total - pantryCheck.missing.length} of {pantryCheck.total}
+                </Typography>
+              </Box>
+            )}
             <List dense>
               {meal.ingredients.map((ingredient, index) => {
                 const quantity = [ingredient.amount, ingredient.unit].filter(Boolean).join(' ');
                 return (
-                  <ListItem key={index} sx={{ py: 0.5 }}>
+                  <ListItem key={index} sx={{ py: 0.5, gap: 1.25 }}>
+                    <Box sx={{ display: 'flex', width: 18, flexShrink: 0 }}>{pantryMark(ingredient.name)}</Box>
                     <ListItemText
                       primary={
                         <Typography variant="body2">
@@ -386,17 +442,28 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
           </Section>
         </ModalContent>
 
-        {canPlan && phone && (
-          <ModalFooter>
+        {phone && (
+          <ModalFooter sx={{ display: 'flex', gap: 1 }}>
             <Button
               fullWidth
               size="large"
-              variant="contained"
-              startIcon={<EventAvailableIcon />}
-              onClick={() => setAddToPlanOpen(true)}
+              variant="outlined"
+              startIcon={<LocalDiningIcon />}
+              onClick={() => setCookedOpen(true)}
             >
-              Add to plan
+              Cooked it
             </Button>
+            {canPlan && (
+              <Button
+                fullWidth
+                size="large"
+                variant="contained"
+                startIcon={<EventAvailableIcon />}
+                onClick={() => setAddToPlanOpen(true)}
+              >
+                Add to plan
+              </Button>
+            )}
           </ModalFooter>
         )}
       </ModalContainer>
@@ -410,6 +477,8 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
         onAdded={setAddedMessage}
       />
     )}
+
+    <CookedDialog meal={meal} open={cookedOpen} onClose={() => setCookedOpen(false)} />
 
     {ownRecipe && (
       <RecipeEditorDialog

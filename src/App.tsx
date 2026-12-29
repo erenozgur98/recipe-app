@@ -4,6 +4,7 @@ import { DataGate } from './components/DataGate';
 import { WeeklyPlanner } from './pages/WeeklyPlanner';
 import { GroceryList } from './pages/GroceryList';
 import { RecipesBrowser } from './pages/RecipesBrowser';
+import { Pantry } from './pages/Pantry';
 import { AppDataProvider } from './hooks/useAppData';
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
             <Route path="/" element={<Layout />}>
               <Route index element={<WeeklyPlanner />} />
               <Route path="grocery" element={<GroceryList />} />
+              <Route path="pantry" element={<Pantry />} />
               <Route path="recipes" element={<RecipesBrowser />} />
             </Route>
           </Routes>

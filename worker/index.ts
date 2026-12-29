@@ -1,5 +1,5 @@
 // Serves the React app from ./build and a small API for each person's weeks, meal picks, grocery checkmarks,
-// own recipes and grocery stores.
+// own recipes, grocery stores, own grocery items and pantry.
 import { AuthEnv, checkAccess } from './auth';
 import { DAYS, PLANNER_SLOTS } from '../src/data/meals';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../src/data/userRecipes';
 import { MAX_STORES, Store, cleanStoreName, cleanStores, isStoreId } from '../src/data/stores';
 import { MAX_OWN_ITEMS, OwnGroceryItem, cleanOwnItem, cleanOwnItems, mergeExtraItems } from '../src/data/groceryItems';
+import { MAX_PANTRY_CHANGES, PantryEntry, cleanPantryEntries } from '../src/data/pantry';
 
 interface Env extends AuthEnv {
   ASSETS: Fetcher;
@@ -39,6 +40,7 @@ interface StateResponse {
   recipes: UserRecipe[];
   stores: Store[];
   groceryItems: OwnGroceryItem[];
+  pantry: PantryEntry[];
 }
 
 class HttpError extends Error {
@@ -125,7 +127,7 @@ const parseOrder = (value: unknown): unknown => {
 const getState = async (env: Env, email: string): Promise<StateResponse> => {
   await ensureFirstWeek(env, email);
 
-  const [weekRows, slotRows, checkedRows, recipeRows, storeRows, storeItemRows, ownItemRows] = await env.DB.batch<
+  const [weekRows, slotRows, checkedRows, recipeRows, storeRows, storeItemRows, ownItemRows, pantryRows] = await env.DB.batch<
     Record<string, unknown>
   >([
     env.DB.prepare('SELECT id, name FROM weeks WHERE email = ?1 ORDER BY position, created_at').bind(email),
@@ -139,6 +141,7 @@ const getState = async (env: Env, email: string): Promise<StateResponse> => {
     ).bind(email),
     env.DB.prepare('SELECT store_id, item FROM item_stores WHERE email = ?1 ORDER BY item').bind(email),
     ownItemsQuery(env, email),
+    env.DB.prepare('SELECT item, status, staple FROM pantry WHERE email = ?1 ORDER BY item').bind(email),
   ]);
 
   const recipes = parseRecipeRows(recipeRows.results);
@@ -190,7 +193,30 @@ const getState = async (env: Env, email: string): Promise<StateResponse> => {
     customItems
   );
 
-  return { email, weeks, recipes, stores, groceryItems };
+  const pantry = cleanPantryEntries(pantryRows.results, customItems);
+
+  return { email, weeks, recipes, stores, groceryItems, pantry };
+};
+
+// PUT /api/pantry  { entries: [{ item, status, staple }] }  adds or changes several items at once
+const handlePantryUpdate = async (request: Request, env: Env, email: string): Promise<Response> => {
+  const { entries } = await readJson(request);
+  if (!Array.isArray(entries)) throw new HttpError(400, 'entries must be a list');
+  if (entries.length > MAX_PANTRY_CHANGES) throw new HttpError(400, 'Too many changes at once');
+  const cleaned = cleanPantryEntries(entries, await loadExtraItems(env, email));
+  if (cleaned.length === 0) return ok();
+
+  // One statement for every entry, to stay within the free plan's per-request query limit.
+  await env.DB.prepare(
+    `INSERT INTO pantry (email, item, status, staple)
+     SELECT ?1, json_extract(value, '$.item'), json_extract(value, '$.status'), json_extract(value, '$.staple')
+     FROM json_each(?2) WHERE true
+     ON CONFLICT (email, item) DO UPDATE SET
+       status = excluded.status, staple = excluded.staple, updated_at = datetime('now')`
+  )
+    .bind(email, JSON.stringify(cleaned.map((entry) => ({ ...entry, staple: entry.staple ? 1 : 0 }))))
+    .run();
+  return ok();
 };
 
 // POST /api/grocery-items  { name, category }  →  { name }
@@ -475,6 +501,8 @@ const handleApi = async (request: Request, env: Env, email: string, parts: strin
   }
 
   if (resource === 'stores') return handleStores(request, env, email, parts);
+
+  if (resource === 'pantry' && parts.length === 1 && method === 'PUT') return handlePantryUpdate(request, env, email);
 
   if (resource === 'grocery-items') {
     // POST /api/grocery-items  { name, category }

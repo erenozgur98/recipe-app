@@ -66,7 +66,7 @@ const OrderEditor = ({ store, onClose }: { store: Store; onClose: () => void }) 
     <>
       <DialogTitle sx={{ pb: 1 }}>
         Order at {store.name}
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" component="span" color="text.secondary" sx={{ display: 'block' }}>
           Put items in the order you walk past them. New items you mark for {store.name} go at the end.
         </Typography>
       </DialogTitle>
