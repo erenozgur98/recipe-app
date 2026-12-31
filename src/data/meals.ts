@@ -11,6 +11,7 @@ export type MealGroup =
   | 'Breakfast'
   | 'Lunch'
   | 'Sides'
+  | 'Salads'
   | 'Desserts'
   | 'My Recipes';
 export const MEAL_GROUPS: MealGroup[] = [
@@ -20,9 +21,26 @@ export const MEAL_GROUPS: MealGroup[] = [
   'Breakfast',
   'Lunch',
   'Sides',
+  'Salads',
   'Desserts',
   'My Recipes',
 ];
+
+// Recipes that also show in a second group, on top of their main one. Salads stay in Lunch or Sides too.
+const EXTRA_GROUPS: Partial<Record<number, MealGroup[]>> = {
+  14: ['Salads'],
+  15: ['Salads'],
+  22: ['Salads'],
+  46: ['Salads'],
+  68: ['Salads'],
+  75: ['Salads'],
+  76: ['Salads'],
+  77: ['Salads'],
+  78: ['Salads'],
+  79: ['Salads'],
+  81: ['Salads'],
+  107: ['Salads'],
+};
 
 /** Recipes made in the app go in this group. */
 export const MY_RECIPES_GROUP: MealGroup = 'My Recipes';
@@ -45,6 +63,8 @@ interface Recipe {
   number: number;
   name: string;
   group: MealGroup;
+  /** Other groups it also shows in, like Salads. */
+  alsoIn?: MealGroup[];
   mealType: MealType;
   servings?: string;
   cookTime?: string;
@@ -77,6 +97,18 @@ export type MealLookup = (mealNumber: number) => Meal | undefined;
 // True when the group label says the same thing as the meal type (Lunch/lunch, Sides/side).
 export const isGroupSameAsMealType = (meal: Pick<Meal, 'group' | 'mealType'>): boolean =>
   meal.group.toLowerCase().replace(/s$/, '') === meal.mealType;
+
+/** The main group first, then any extra ones. */
+export const getMealGroups = (meal: Pick<Meal, 'group' | 'alsoIn'>): MealGroup[] => [meal.group, ...(meal.alsoIn ?? [])];
+
+export const isInGroup = (meal: Pick<Meal, 'group' | 'alsoIn'>, group: MealGroup): boolean =>
+  getMealGroups(meal).includes(group);
+
+/** Group names to show on a card: the main one unless it repeats the meal type, plus any extra ones. */
+export const getGroupLabels = (meal: Pick<Meal, 'group' | 'alsoIn' | 'mealType'>): MealGroup[] => [
+  ...(isGroupSameAsMealType(meal) ? [] : [meal.group]),
+  ...(meal.alsoIn ?? []),
+];
 
 const recipes: Recipe[] = [
   // ===========================
@@ -253,6 +285,7 @@ export const meals: Meal[] = recipes.map((recipe) => {
   return {
     ...recipe,
     id: `meal-${recipe.number}`,
+    alsoIn: recipe.alsoIn ?? EXTRA_GROUPS[recipe.number],
     // Fill blank servings from the nutrition data when it has them.
     servings: recipe.servings ?? mealNutrition?.servings,
     nutrition: mealNutrition,
@@ -269,19 +302,7 @@ export const getMealByNumber = (mealNumber: number): Meal | undefined =>
 export type PlannerSlot = 'breakfast' | 'lunch' | 'dinner';
 export const PLANNER_SLOTS: PlannerSlot[] = ['breakfast', 'lunch', 'dinner'];
 
-// Which meal types can go in each slot. Soups can go in lunch or dinner. Desserts can go in any slot.
-export const SLOT_MEAL_TYPES: Record<PlannerSlot, MealType[]> = {
-  breakfast: ['breakfast', 'dessert'],
-  lunch: ['lunch', 'soup', 'dessert'],
-  dinner: ['dinner', 'soup', 'dessert'],
-};
-
+// Any meal can go in any slot: lunch for dinner, dessert for breakfast, a side on its own.
 export const TOTAL_WEEK_SLOTS = DAYS.length * PLANNER_SLOTS.length;
-
-export const mealFitsSlot = (meal: Meal, slot: PlannerSlot): boolean =>
-  SLOT_MEAL_TYPES[slot].includes(meal.mealType);
-
-export const getMealsForSlot = (slot: PlannerSlot): Meal[] =>
-  meals.filter((meal) => mealFitsSlot(meal, slot));
 
 // The week plan itself is picked in the app and saved in D1 through the Worker (see hooks/useAppData.tsx).

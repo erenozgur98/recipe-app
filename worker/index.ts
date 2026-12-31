@@ -555,7 +555,7 @@ const handleApi = async (request: Request, env: Env, email: string, parts: strin
     const [day, slot] = rest;
     if (!isDay(day) || !isPlannerSlot(slot)) throw new HttpError(404, 'Unknown day or slot');
     const { lookup } = await loadUserRecipes(env, email);
-    const meals = cleanSlotMeals(slot, (await readJson(request)).meals, lookup);
+    const meals = cleanSlotMeals((await readJson(request)).meals, lookup);
 
     await env.DB.batch([
       env.DB.prepare('DELETE FROM slot_meals WHERE email = ?1 AND week_id = ?2 AND day = ?3 AND slot = ?4').bind(

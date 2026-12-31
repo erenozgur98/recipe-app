@@ -10,7 +10,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import { DAYS, Day, Meal, PLANNER_SLOTS, PlannerSlot, mealFitsSlot } from '../data/meals';
+import { DAYS, Day, Meal, PLANNER_SLOTS, PlannerSlot } from '../data/meals';
 import { MAX_MEALS_PER_SLOT } from '../data/plan';
 import { useAppData } from '../hooks/useAppData';
 import { useWeekPlan } from '../hooks/useWeekPlan';
@@ -29,14 +29,17 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 // JS counts days from Sunday, DAYS starts on Monday.
 const today = (): Day => DAYS[(new Date().getDay() + 6) % 7];
 
-/** Picks a week, day and slot for a meal and adds it to the plan. Only offers slots the meal fits. */
+// Starts on the slot the meal is made for. Soups, sides and desserts start on lunch.
+const startingSlot = (meal: Meal): PlannerSlot =>
+  PLANNER_SLOTS.find((slot) => slot === meal.mealType) ?? 'lunch';
+
+/** Picks a week, day and slot for a meal and adds it to the plan. Any meal can go in any slot. */
 export const AddToPlanDialog = ({ meal, open, onClose, onAdded }: AddToPlanDialogProps) => {
   const { weeks, currentWeekId, setCurrentWeekId } = useAppData();
-  const fittingSlots = PLANNER_SLOTS.filter((slot) => mealFitsSlot(meal, slot));
 
   const [weekId, setWeekId] = useState<string | null>(currentWeekId);
   const [day, setDay] = useState<Day>(today);
-  const [slot, setSlot] = useState<PlannerSlot | null>(fittingSlots[0] ?? null);
+  const [slot, setSlot] = useState<PlannerSlot | null>(() => startingSlot(meal));
   const { week, getSlotMeals, addMeal } = useWeekPlan(weekId);
   // Phones: taller buttons, easier to tap.
   const toggleSize = useIsPhone() ? 'medium' : 'small';
@@ -46,7 +49,7 @@ export const AddToPlanDialog = ({ meal, open, onClose, onAdded }: AddToPlanDialo
     if (!open) return;
     setWeekId(currentWeekId);
     setDay(today());
-    setSlot(PLANNER_SLOTS.find((candidate) => mealFitsSlot(meal, candidate)) ?? null);
+    setSlot(startingSlot(meal));
   }, [open, currentWeekId, meal]);
 
   const slotMeals = slot ? getSlotMeals(day, slot) : [];
@@ -116,7 +119,7 @@ export const AddToPlanDialog = ({ meal, open, onClose, onAdded }: AddToPlanDialo
             onChange={(_, value: PlannerSlot | null) => value && setSlot(value)}
             sx={{ display: 'flex', '& .MuiToggleButton-root': { flex: 1, textTransform: 'none' } }}
           >
-            {fittingSlots.map((candidate) => (
+            {PLANNER_SLOTS.map((candidate) => (
               <ToggleButton key={candidate} value={candidate}>
                 {capitalize(candidate)}
               </ToggleButton>

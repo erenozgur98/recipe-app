@@ -238,7 +238,6 @@ export const RecipeEditorDialog = ({ open, onClose, recipe }: RecipeEditorDialog
             label="Meal type"
             value={form.mealType}
             onChange={(event) => set('mealType', event.target.value as MealType)}
-            helperText={form.mealType === 'side' ? "Sides don't go in the planner" : undefined}
           >
             {MEAL_TYPES.map((type) => (
               <MenuItem key={type} value={type}>

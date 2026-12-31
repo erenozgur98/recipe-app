@@ -17,7 +17,7 @@ import SortIcon from '@mui/icons-material/Sort';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import AddIcon from '@mui/icons-material/Add';
 import Button from '@mui/material/Button';
-import { MEAL_TYPES, MEAL_GROUPS, Meal, MealType, MealGroup } from '../data/meals';
+import { MEAL_TYPES, MEAL_GROUPS, Meal, MealType, MealGroup, getMealGroups, isInGroup } from '../data/meals';
 import { MealCard, MealRow } from '../components/MealCard';
 import { useIsPhone } from '../components/mobile';
 import { MealDetailModal } from '../components/MealDetailModal';
@@ -122,18 +122,20 @@ export const RecipesBrowser = () => {
   const filteredMeals = useMemo(() => {
     let result = [...allMeals];
 
-    // Matches meal names and ingredient names, e.g. "tofu" finds every meal with tofu.
+    // Matches meal names, ingredient names and group names, e.g. "tofu" finds every meal with tofu
+    // and "salads" finds the Salads group.
     const query = search.trim().toLowerCase();
     if (query) {
       result = result.filter(
         (meal) =>
           meal.name.toLowerCase().includes(query) ||
-          meal.ingredients.some((ingredient) => ingredient.name.toLowerCase().includes(query))
+          meal.ingredients.some((ingredient) => ingredient.name.toLowerCase().includes(query)) ||
+          getMealGroups(meal).some((group) => group.toLowerCase().includes(query))
       );
     }
 
     if (groupFilter !== 'all') {
-      result = result.filter((meal) => meal.group === groupFilter);
+      result = result.filter((meal) => isInGroup(meal, groupFilter));
     }
 
     if (mealTypeFilter !== 'all') {

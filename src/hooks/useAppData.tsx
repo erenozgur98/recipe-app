@@ -363,7 +363,7 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
 
   const setSlotMeals = useCallback(
     (weekId: string, day: Day, slot: PlannerSlot, rawMeals: SlotMeal[]) => {
-      const meals = cleanSlotMeals(slot, rawMeals, makeMealLookup(recipesRef.current));
+      const meals = cleanSlotMeals(rawMeals, makeMealLookup(recipesRef.current));
       const key = slotKey(day, slot);
       updateWeek(weekId, (week) => {
         const slots = { ...week.slots };
@@ -412,7 +412,7 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
   );
 
   // Checking something off on the grocery list means you bought it, so it's in the pantry now.
-  // Unchecking leaves the pantry alone, so a mistap doesn't lose anything.
+  // Unchecking means you still need it, so it goes back to out and stays on the list.
   const setItemChecked = useCallback(
     (weekId: string, item: string, isChecked: boolean) => {
       updateWeek(weekId, (week) => {
@@ -420,7 +420,7 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
         return { ...week, checked: isChecked ? [...others, item] : others };
       });
       save(() => (isChecked ? api.checkItem(weekId, item) : api.uncheckItem(weekId, item)));
-      if (isChecked) setPantryStatus([item], 'have');
+      setPantryStatus([item], isChecked ? 'have' : 'out');
     },
     [save, setPantryStatus, updateWeek]
   );
@@ -567,9 +567,11 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
         updateStore(storeId, (store) => ({ ...store, items: [...store.items.filter((n) => n !== item.name), item.name] }));
         save(() => api.addStoreItem(storeId, item.name));
       }
+      // A new item is something you need, so it shows under Restock in the Planned meals view.
+      setPantryStatus([item.name], 'out');
       return { name: item.name };
     },
-    [save, setOwnItems, updateStore]
+    [save, setOwnItems, setPantryStatus, updateStore]
   );
 
   const deleteGroceryItem = useCallback(

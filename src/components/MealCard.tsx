@@ -11,7 +11,7 @@ import Box from '@mui/material/Box';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { Meal, MealType, isGroupSameAsMealType } from '../data/meals';
+import { Meal, MealType, getGroupLabels } from '../data/meals';
 import { getMealTypeColor } from '../theme';
 import { PantryCheck } from '../data/pantry';
 
@@ -121,7 +121,7 @@ export const MealCard = ({ meal, onClick, compact = false, footer, hideTypeChip 
   const { nutrition } = meal;
   const showCookTime =
     !compact && !!meal.cookTime && meal.cookTime.length <= MAX_CARD_COOK_TIME_LENGTH;
-  const showGroup = !compact && !isGroupSameAsMealType(meal);
+  const groupLabels = compact ? [] : getGroupLabels(meal);
 
   return (
     <StyledCard
@@ -187,9 +187,11 @@ export const MealCard = ({ meal, onClick, compact = false, footer, hideTypeChip 
               )}
             </BadgeContainer>
           )}
-          {showGroup && (
+          {groupLabels.length > 0 && (
             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 1 }}>
-              <GroupChip label={meal.group} size="small" />
+              {groupLabels.map((group) => (
+                <GroupChip key={group} label={group} size="small" />
+              ))}
             </Box>
           )}
           {pantryCheck && pantryCheck.total > 0 && (
@@ -219,8 +221,7 @@ export const MealRow = ({ meal, onClick }: { meal: Meal; onClick: () => void }) 
         }`
       : null;
   const cookTime = meal.cookTime && meal.cookTime.length <= MAX_CARD_COOK_TIME_LENGTH ? meal.cookTime : null;
-  const group = isGroupSameAsMealType(meal) ? null : meal.group;
-  const details = [capitalize(meal.mealType), protein, cookTime, group].filter(Boolean).join(' · ');
+  const details = [capitalize(meal.mealType), protein, cookTime, ...getGroupLabels(meal)].filter(Boolean).join(' · ');
 
   return (
     <Card>

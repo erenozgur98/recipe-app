@@ -1,4 +1,4 @@
-import { Fragment, MouseEvent, ReactElement, TouchEvent, useRef, useState } from 'react';
+import { DragEvent, Fragment, MouseEvent, ReactElement, TouchEvent, useRef, useState } from 'react';
 import { styled } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -42,6 +42,7 @@ import LunchDiningIcon from '@mui/icons-material/LunchDining';
 import DinnerDiningIcon from '@mui/icons-material/DinnerDining';
 import KitchenIcon from '@mui/icons-material/Kitchen';
 import LocalDiningIcon from '@mui/icons-material/LocalDining';
+import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { useNavigate } from 'react-router-dom';
 import { DAYS, Day, Meal, PlannerSlot, PLANNER_SLOTS, TOTAL_WEEK_SLOTS } from '../data/meals';
 import { MAX_MEALS_PER_SLOT, MAX_PEOPLE, MAX_WEEKS, MAX_WEEK_NAME_LENGTH } from '../data/plan';
@@ -50,8 +51,9 @@ import { MealCard } from '../components/MealCard';
 import { MealDetailModal } from '../components/MealDetailModal';
 import { MealPickerDialog } from '../components/MealPickerDialog';
 import { CookedDialog } from '../components/CookedDialog';
+import { MoveMealDialog } from '../components/MoveMealDialog';
 import { useAppData } from '../hooks/useAppData';
-import { summarizeWeek, useWeekPlan } from '../hooks/useWeekPlan';
+import { MealPosition, SlotPosition, summarizeWeek, useWeekPlan } from '../hooks/useWeekPlan';
 import { getMealTypeColor } from '../theme';
 
 const PageContainer = styled(Box)(({ theme }) => ({
@@ -247,6 +249,8 @@ const CardControls = styled(Box)(({ theme }) => ({
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
+  // Narrow day columns: the buttons go on two rows instead of spilling out.
+  flexWrap: 'wrap',
   padding: theme.spacing(0.25, 0.5),
   color: theme.palette.text.secondary,
   '& .MuiIconButton-root': {
@@ -314,8 +318,25 @@ export const WeeklyPlanner = () => {
   const [openWeekId, setOpenWeekId] = useState<string | null>(null);
   // Phones show one day at a time, starting on today. JS counts days from Sunday, DAYS starts on Monday.
   const [phoneDay, setPhoneDay] = useState<Day>(() => DAYS[(new Date().getDay() + 6) % 7]);
-  const { week, getSlotMeals, addMeal, replaceMeal, removeMeal, setPeople, filledSlots, weekProtein, plannedMeals } =
-    useWeekPlan(openWeekId);
+  const {
+    week,
+    getSlotMeals,
+    addMeal,
+    replaceMeal,
+    removeMeal,
+    setPeople,
+    canPlace,
+    copyMeal,
+    moveMeal,
+    filledSlots,
+    weekProtein,
+    plannedMeals,
+  } = useWeekPlan(openWeekId);
+  // The meal being dragged on the desktop grid, and the slot it's over.
+  const [dragSource, setDragSource] = useState<(MealPosition & { mealNumber: number }) | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // The meal the Move or copy dialog is for.
+  const [moveTarget, setMoveTarget] = useState<{ meal: Meal; from: MealPosition } | null>(null);
   // How many of the week's ingredients the pantry has (low counts as having it).
   const weekPantry = checkPantry(
     plannedMeals.flatMap(({ meal }) => getMealItems(meal.ingredients)),
@@ -409,7 +430,46 @@ export const WeeklyPlanner = () => {
     setDeletingWeekId(null);
   };
 
+  const endDrag = () => {
+    setDragSource(null);
+    setDropTarget(null);
+  };
+
+  // A slot on the desktop grid takes a dragged meal if it has room (or already has that meal).
+  // Dropping moves the meal. Holding Option (Alt) while dropping copies it.
+  const dropHandlers = (day: Day, slot: PlannerSlot) => {
+    const key = `${day}-${slot}`;
+    const accepts = () =>
+      dragSource !== null &&
+      ((dragSource.day === day && dragSource.slot === slot) || canPlace(day, slot, dragSource.mealNumber));
+    return {
+      onDragOver: (event: DragEvent<HTMLDivElement>) => {
+        if (!accepts()) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = event.altKey ? 'copy' : 'move';
+        if (dropTarget !== key) setDropTarget(key);
+      },
+      onDragLeave: (event: DragEvent<HTMLDivElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setDropTarget((current) => (current === key ? null : current));
+      },
+      onDrop: (event: DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        const from = dragSource;
+        endDrag();
+        if (!from) return;
+        const to: SlotPosition = { day, slot };
+        if (event.altKey) {
+          copyMeal(from, to);
+        } else {
+          moveMeal(from, to);
+        }
+      },
+    };
+  };
+
   // phone: the one-day view, where each slot has a heading, so cards skip the type chip when it says the same.
+  // Cards drag only on the desktop grid; phones use the Move or copy button.
   const renderSlot = (day: Day, slot: PlannerSlot, phone = false) => {
     const slotMeals = getSlotMeals(day, slot);
     if (slotMeals.length === 0) {
@@ -422,65 +482,93 @@ export const WeeklyPlanner = () => {
     }
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {slotMeals.map(({ meal, people }, index) => (
-          <MealCard
-            key={`${meal.number}-${index}`}
-            meal={meal}
-            onClick={() => handleMealClick(meal)}
-            compact
-            hideTypeChip={phone && meal.mealType === slot}
-            pantryCheck={checkPantry(getMealItems(meal.ingredients), pantry)}
-            footer={
-              <CardControls>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <IconButton
-                    disabled={people <= 1}
-                    onClick={() => setPeople(day, slot, index, people - 1)}
-                    aria-label={`One less person for ${meal.name}`}
-                  >
-                    <RemoveIcon />
-                  </IconButton>
-                  <Tooltip title={people === 1 ? 'For 1 person' : `For ${people} people`} arrow>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, minWidth: 32, justifyContent: 'center' }}>
-                      <PersonOutlineIcon />
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {people}
-                      </Typography>
+        {slotMeals.map(({ meal, people }, index) => {
+          const isDragged =
+            dragSource !== null && dragSource.day === day && dragSource.slot === slot && dragSource.index === index;
+          return (
+            <Box
+              key={`${meal.number}-${index}`}
+              draggable={!phone}
+              onDragStart={(event: DragEvent<HTMLDivElement>) => {
+                event.dataTransfer.effectAllowed = 'copyMove';
+                event.dataTransfer.setData('text/plain', meal.name);
+                setDragSource({ day, slot, index, mealNumber: meal.number });
+              }}
+              onDragEnd={endDrag}
+              sx={phone ? undefined : { cursor: 'grab', opacity: isDragged ? 0.4 : 1 }}
+            >
+              <MealCard
+                meal={meal}
+                onClick={() => handleMealClick(meal)}
+                compact
+                hideTypeChip={phone && meal.mealType === slot}
+                pantryCheck={checkPantry(getMealItems(meal.ingredients), pantry)}
+                footer={
+                  <CardControls>
+                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                      <IconButton
+                        disabled={people <= 1}
+                        onClick={() => setPeople(day, slot, index, people - 1)}
+                        aria-label={`One less person for ${meal.name}`}
+                      >
+                        <RemoveIcon />
+                      </IconButton>
+                      <Tooltip title={people === 1 ? 'For 1 person' : `For ${people} people`} arrow>
+                        <Box
+                          sx={{ display: 'flex', alignItems: 'center', gap: 0.25, minWidth: 32, justifyContent: 'center' }}
+                        >
+                          <PersonOutlineIcon />
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {people}
+                          </Typography>
+                        </Box>
+                      </Tooltip>
+                      <IconButton
+                        disabled={people >= MAX_PEOPLE}
+                        onClick={() => setPeople(day, slot, index, people + 1)}
+                        aria-label={`One more person for ${meal.name}`}
+                      >
+                        <AddIcon />
+                      </IconButton>
                     </Box>
-                  </Tooltip>
-                  <IconButton
-                    disabled={people >= MAX_PEOPLE}
-                    onClick={() => setPeople(day, slot, index, people + 1)}
-                    aria-label={`One more person for ${meal.name}`}
-                  >
-                    <AddIcon />
-                  </IconButton>
-                </Box>
-                <Box sx={{ display: 'flex' }}>
-                  <Tooltip title="Cooked it" arrow>
-                    <IconButton onClick={() => setCookedMeal(meal)} aria-label={`Cooked ${meal.name}`}>
-                      <LocalDiningIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Change" arrow>
-                    <IconButton onClick={() => setPickerTarget({ day, slot, index })} aria-label={`Change ${meal.name}`}>
-                      <EditIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Remove" arrow>
-                    <IconButton
-                      className="delete-button"
-                      onClick={() => removeMeal(day, slot, index)}
-                      aria-label={`Remove ${meal.name}`}
-                    >
-                      <DeleteOutlineIcon />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              </CardControls>
-            }
-          />
-        ))}
+                    <Box sx={{ display: 'flex' }}>
+                      <Tooltip title="Cooked it" arrow>
+                        <IconButton onClick={() => setCookedMeal(meal)} aria-label={`Cooked ${meal.name}`}>
+                          <LocalDiningIcon />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Move or copy" arrow>
+                        <IconButton
+                          onClick={() => setMoveTarget({ meal, from: { day, slot, index } })}
+                          aria-label={`Move or copy ${meal.name}`}
+                        >
+                          <OpenWithIcon />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Change" arrow>
+                        <IconButton
+                          onClick={() => setPickerTarget({ day, slot, index })}
+                          aria-label={`Change ${meal.name}`}
+                        >
+                          <EditIcon />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Remove" arrow>
+                        <IconButton
+                          className="delete-button"
+                          onClick={() => removeMeal(day, slot, index)}
+                          aria-label={`Remove ${meal.name}`}
+                        >
+                          <DeleteOutlineIcon />
+                        </IconButton>
+                      </Tooltip>
+                    </Box>
+                  </CardControls>
+                }
+              />
+            </Box>
+          );
+        })}
         {slotMeals.length < MAX_MEALS_PER_SLOT && (
           <AddAnotherButton
             onClick={() => setPickerTarget({ day, slot, index: null })}
@@ -653,8 +741,9 @@ export const WeeklyPlanner = () => {
             <Typography variant="body2" color="text.secondary">
               Each week has 21 slots: breakfast, lunch, and dinner for 7 days. Tap an empty slot to pick a meal, and
               use "Add another" to put more than one meal in a slot. The − and + buttons set how many people a meal is
-              for. Swipe left or right to change the day. Soups can go in a lunch or dinner slot, and desserts in any
-              slot. Your weeks are saved to your account, so they show up on every device you sign in on. The weekly
+              for. Swipe left or right to change the day. Any meal can go in any slot. Tap the arrows button on a meal
+              to move or copy it to another day. Your weeks are saved to your account, so they show up on every device
+              you sign in on. The weekly
               protein total counts each meal once per slot, whatever its people count, and only meals with per-serving
               protein numbers.
             </Typography>
@@ -668,8 +757,9 @@ export const WeeklyPlanner = () => {
           <Typography variant="body2" color="text.secondary">
             Each week has 21 slots: breakfast, lunch, and dinner for 7 days. Click an empty slot to pick a meal, and
             use "Add another" to put more than one meal in a slot. The − and + buttons set how many people a meal is
-            for. Soups can go in a lunch or dinner slot. Your weeks are saved to your account, so they show up on every
-            device you sign in on. The weekly protein total counts each meal once per slot, whatever its people count,
+            for. Any meal can go in any slot. Drag a meal to another slot to move it, or hold Option (Alt) while you
+            drop to copy it. The arrows button on a meal does the same. Your weeks are saved to your account, so they
+            show up on every device you sign in on. The weekly protein total counts each meal once per slot, whatever its people count,
             and only meals with per-serving protein numbers.
           </Typography>
         </Box>
@@ -866,7 +956,21 @@ export const WeeklyPlanner = () => {
             <Fragment key={slot}>
               <MealTypeLabel mealtype={slot}>{slot.charAt(0).toUpperCase() + slot.slice(1)}</MealTypeLabel>
               {DAYS.map((day) => (
-                <MealCell key={`${day}-${slot}`}>{renderSlot(day, slot)}</MealCell>
+                <MealCell
+                  key={`${day}-${slot}`}
+                  {...dropHandlers(day, slot)}
+                  sx={
+                    dropTarget === `${day}-${slot}`
+                      ? (theme) => ({
+                          outline: `2px dashed ${theme.palette.primary.main}`,
+                          outlineOffset: 2,
+                          borderRadius: 1,
+                        })
+                      : undefined
+                  }
+                >
+                  {renderSlot(day, slot)}
+                </MealCell>
               ))}
             </Fragment>
           ))}
@@ -876,6 +980,20 @@ export const WeeklyPlanner = () => {
       <MealDetailModal meal={selectedMeal} open={modalOpen} onClose={handleCloseModal} />
 
       <CookedDialog meal={cookedMeal} open={cookedMeal !== null} onClose={() => setCookedMeal(null)} />
+
+      <MoveMealDialog
+        target={moveTarget}
+        canPlace={canPlace}
+        onMove={(from, to) => {
+          moveMeal(from, to);
+          setMoveTarget(null);
+        }}
+        onCopy={(from, to) => {
+          copyMeal(from, to);
+          setMoveTarget(null);
+        }}
+        onClose={() => setMoveTarget(null)}
+      />
 
       <MealPickerDialog
         open={pickerTarget !== null}

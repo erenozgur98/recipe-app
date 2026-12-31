@@ -12,7 +12,7 @@ import IconButton from '@mui/material/IconButton';
 import CloseIcon from '@mui/icons-material/Close';
 import InputAdornment from '@mui/material/InputAdornment';
 import SearchIcon from '@mui/icons-material/Search';
-import { Day, PlannerSlot, mealFitsSlot } from '../data/meals';
+import { Day, PlannerSlot } from '../data/meals';
 import { useAppData } from '../hooks/useAppData';
 import { getMealTypeColor } from '../theme';
 import { useIsPhone } from './mobile';
@@ -32,13 +32,15 @@ export const MealPickerDialog = ({ open, day, slot, currentMealNumber, onPick, o
   // Full screen on phones, so the list has room and the close button stays at the top.
   const isPhone = useIsPhone();
 
+  // Every meal can go in any slot. Meals made for this slot come first, then the rest.
   const options = useMemo(() => {
     if (!slot) return [];
-    const pickedSlot: PlannerSlot = slot;
     const query = search.trim().toLowerCase();
-    return allMeals.filter(
-      (meal) => mealFitsSlot(meal, pickedSlot) && (!query || meal.name.toLowerCase().includes(query))
-    );
+    const matches = allMeals.filter((meal) => !query || meal.name.toLowerCase().includes(query));
+    return [
+      ...matches.filter((meal) => meal.mealType === slot),
+      ...matches.filter((meal) => meal.mealType !== slot),
+    ];
   }, [allMeals, slot, search]);
 
   const handleClose = () => {

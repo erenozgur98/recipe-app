@@ -1,6 +1,6 @@
 // Shared by the app and the Worker: the shape of saved weeks, and checks for anything saved.
 import { GROCERY_CATEGORIES, GROCERY_LIST } from './grocery';
-import { Day, DAYS, MealLookup, PlannerSlot, PLANNER_SLOTS, getMealByNumber, mealFitsSlot } from './meals';
+import { Day, DAYS, MealLookup, PlannerSlot, PLANNER_SLOTS, getMealByNumber } from './meals';
 
 export type SlotKey = `${Day}-${PlannerSlot}`;
 
@@ -58,28 +58,21 @@ export interface ExtraNames {
 export const isGroceryItemName = (value: unknown, extraNames?: ExtraNames): value is string =>
   typeof value === 'string' && (GROCERY_ITEM_NAMES.has(value) || (extraNames?.has(value) ?? false));
 
-/** True if the meal exists and fits the slot. Pass a lookup that includes the person's own recipes. */
-export const isValidPick = (
-  slot: PlannerSlot,
-  mealNumber: unknown,
-  lookup: MealLookup = getMealByNumber
-): mealNumber is number => {
-  if (typeof mealNumber !== 'number') return false;
-  const meal = lookup(mealNumber);
-  return meal !== undefined && mealFitsSlot(meal, slot);
-};
+/** True if the meal exists. Any meal can go in any slot. Pass a lookup that includes the person's own recipes. */
+export const isValidPick = (mealNumber: unknown, lookup: MealLookup = getMealByNumber): mealNumber is number =>
+  typeof mealNumber === 'number' && lookup(mealNumber) !== undefined;
 
 const isValidPeople = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_PEOPLE;
 
-/** Keeps meals that fit the slot, with a whole people count from 1 to MAX_PEOPLE, up to MAX_MEALS_PER_SLOT. */
-export const cleanSlotMeals = (slot: PlannerSlot, raw: unknown, lookup: MealLookup = getMealByNumber): SlotMeal[] => {
+/** Keeps meals that exist, with a whole people count from 1 to MAX_PEOPLE, up to MAX_MEALS_PER_SLOT. */
+export const cleanSlotMeals = (raw: unknown, lookup: MealLookup = getMealByNumber): SlotMeal[] => {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((entry): entry is SlotMeal => {
       if (!entry || typeof entry !== 'object') return false;
       const { mealNumber, people } = entry as Record<string, unknown>;
-      return isValidPick(slot, mealNumber, lookup) && isValidPeople(people);
+      return isValidPick(mealNumber, lookup) && isValidPeople(people);
     })
     .map(({ mealNumber, people }) => ({ mealNumber, people }))
     .slice(0, MAX_MEALS_PER_SLOT);
@@ -93,14 +86,14 @@ export const cleanWeekSlots = (raw: unknown, lookup: MealLookup = getMealByNumbe
   DAYS.forEach((day) => {
     PLANNER_SLOTS.forEach((slot) => {
       const key = slotKey(day, slot);
-      const meals = cleanSlotMeals(slot, saved[key], lookup);
+      const meals = cleanSlotMeals(saved[key], lookup);
       if (meals.length > 0) slots[key] = meals;
     });
   });
   return slots;
 };
 
-/** Keeps only picks for real slots that point to a meal that fits the slot. */
+/** Keeps only picks for real slots that point to a real meal. */
 export const cleanPicks = (raw: unknown): WeekPicks => {
   const picks: WeekPicks = {};
   if (!raw || typeof raw !== 'object') return picks;
@@ -109,7 +102,7 @@ export const cleanPicks = (raw: unknown): WeekPicks => {
     PLANNER_SLOTS.forEach((slot) => {
       const key = slotKey(day, slot);
       const mealNumber = saved[key];
-      if (isValidPick(slot, mealNumber)) picks[key] = mealNumber;
+      if (isValidPick(mealNumber)) picks[key] = mealNumber;
     });
   });
   return picks;

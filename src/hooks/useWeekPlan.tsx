@@ -65,6 +65,22 @@ interface WeekPlanValue extends WeekSummary {
   replaceMeal: (day: Day, slot: PlannerSlot, index: number, mealNumber: number) => void;
   removeMeal: (day: Day, slot: PlannerSlot, index: number) => void;
   setPeople: (day: Day, slot: PlannerSlot, index: number, people: number) => void;
+  /** True if the meal can be put in the slot: it's already there (people add up) or the slot has room. */
+  canPlace: (day: Day, slot: PlannerSlot, mealNumber: number) => boolean;
+  /** Copies a meal, with its people count, to another slot. Returns false if that slot is full. */
+  copyMeal: (from: MealPosition, to: SlotPosition) => boolean;
+  /** Moves a meal, with its people count, to another slot. Returns false if that slot is full. */
+  moveMeal: (from: MealPosition, to: SlotPosition) => boolean;
+}
+
+export interface SlotPosition {
+  day: Day;
+  slot: PlannerSlot;
+}
+
+/** One meal in the week: its slot and its place in that slot. */
+export interface MealPosition extends SlotPosition {
+  index: number;
 }
 
 /** One week of the signed-in person's plan. Changes are saved to the server (see useAppData). */
@@ -142,7 +158,71 @@ export const useWeekPlan = (weekId: string | null): WeekPlanValue => {
     [rawSlot, save]
   );
 
+  const canPlace = useCallback(
+    (day: Day, slot: PlannerSlot, mealNumber: number) => {
+      const meals = rawSlot(day, slot);
+      return meals.some((entry) => entry.mealNumber === mealNumber) || meals.length < MAX_MEALS_PER_SLOT;
+    },
+    [rawSlot]
+  );
+
+  // Puts a copy of the meal in the target slot. If the meal is already there, the people counts add up.
+  const placeCopy = useCallback(
+    (from: MealPosition, to: SlotPosition) => {
+      const entry = rawSlot(from.day, from.slot)[from.index];
+      if (!entry || !canPlace(to.day, to.slot, entry.mealNumber)) return false;
+      const target = rawSlot(to.day, to.slot);
+      const existing = target.findIndex((candidate) => candidate.mealNumber === entry.mealNumber);
+      save(
+        to.day,
+        to.slot,
+        existing >= 0
+          ? target.map((candidate, position) =>
+              position === existing
+                ? { ...candidate, people: Math.min(candidate.people + entry.people, MAX_PEOPLE) }
+                : candidate
+            )
+          : [...target, { ...entry }]
+      );
+      return true;
+    },
+    [canPlace, rawSlot, save]
+  );
+
+  // Copying into the same slot does nothing (the − and + buttons change the people count).
+  const copyMeal = useCallback(
+    (from: MealPosition, to: SlotPosition) =>
+      (from.day === to.day && from.slot === to.slot) || placeCopy(from, to),
+    [placeCopy]
+  );
+
+  const moveMeal = useCallback(
+    (from: MealPosition, to: SlotPosition) => {
+      // Dropped back where it was: nothing to do.
+      if (from.day === to.day && from.slot === to.slot) return true;
+      if (!placeCopy(from, to)) return false;
+      save(
+        from.day,
+        from.slot,
+        rawSlot(from.day, from.slot).filter((_, position) => position !== from.index)
+      );
+      return true;
+    },
+    [placeCopy, rawSlot, save]
+  );
+
   const summary = useMemo(() => summarizeWeek(week, getMeal), [getMeal, week]);
 
-  return { ...summary, week, getSlotMeals, addMeal, replaceMeal, removeMeal, setPeople };
+  return {
+    ...summary,
+    week,
+    getSlotMeals,
+    addMeal,
+    replaceMeal,
+    removeMeal,
+    setPeople,
+    canPlace,
+    copyMeal,
+    moveMeal,
+  };
 };

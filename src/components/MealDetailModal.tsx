@@ -34,7 +34,7 @@ import { CookedDialog } from './CookedDialog';
 import { PantryBadge } from './MealCard';
 import { checkPantry, getMealItems } from '../data/pantry';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { Meal, MealType, PLANNER_SLOTS, isGroupSameAsMealType, mealFitsSlot } from '../data/meals';
+import { Meal, MealType, getGroupLabels } from '../data/meals';
 import { useAppData } from '../hooks/useAppData';
 import { getMealTypeColor } from '../theme';
 import { ABOVE_BOTTOM_NAV, useIsPhone } from './mobile';
@@ -176,9 +176,6 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
     deleteRecipe(meal.number);
   };
 
-  // Sides can't go in the planner, so they don't get the button.
-  const canPlan = PLANNER_SLOTS.some((slot) => mealFitsSlot(meal, slot));
-
   const { nutrition } = meal;
   const pantryCheck = checkPantry(getMealItems(meal.ingredients), pantry);
 
@@ -234,7 +231,9 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
               mealtype={meal.mealType}
               size="small"
             />
-            {!isGroupSameAsMealType(meal) && <Chip label={meal.group} size="small" variant="outlined" />}
+            {getGroupLabels(meal).map((group) => (
+              <Chip key={group} label={group} size="small" variant="outlined" />
+            ))}
             {!meal.isMine && <Chip label={`#${meal.number}`} size="small" variant="outlined" />}
             {ownRecipe && (
               <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
@@ -374,16 +373,14 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
                   >
                     Cooked it
                   </Button>
-                  {canPlan && (
-                    <Button
-                      variant="contained"
-                      size="small"
-                      startIcon={<EventAvailableIcon />}
-                      onClick={() => setAddToPlanOpen(true)}
-                    >
-                      Add to plan
-                    </Button>
-                  )}
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<EventAvailableIcon />}
+                    onClick={() => setAddToPlanOpen(true)}
+                  >
+                    Add to plan
+                  </Button>
                 </Box>
               )}
             </Box>
@@ -453,30 +450,26 @@ export const MealDetailModal = ({ meal: openedMeal, open, onClose }: MealDetailM
             >
               Cooked it
             </Button>
-            {canPlan && (
-              <Button
-                fullWidth
-                size="large"
-                variant="contained"
-                startIcon={<EventAvailableIcon />}
-                onClick={() => setAddToPlanOpen(true)}
-              >
-                Add to plan
-              </Button>
-            )}
+            <Button
+              fullWidth
+              size="large"
+              variant="contained"
+              startIcon={<EventAvailableIcon />}
+              onClick={() => setAddToPlanOpen(true)}
+            >
+              Add to plan
+            </Button>
           </ModalFooter>
         )}
       </ModalContainer>
     </Modal>
 
-    {canPlan && (
-      <AddToPlanDialog
-        meal={meal}
-        open={addToPlanOpen}
-        onClose={() => setAddToPlanOpen(false)}
-        onAdded={setAddedMessage}
-      />
-    )}
+    <AddToPlanDialog
+      meal={meal}
+      open={addToPlanOpen}
+      onClose={() => setAddToPlanOpen(false)}
+      onAdded={setAddedMessage}
+    />
 
     <CookedDialog meal={meal} open={cookedOpen} onClose={() => setCookedOpen(false)} />
 
