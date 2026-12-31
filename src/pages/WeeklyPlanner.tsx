@@ -3,7 +3,6 @@ import { styled } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Tooltip from '@mui/material/Tooltip';
-import Badge from '@mui/material/Badge';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -53,7 +52,13 @@ import { MealPickerDialog } from '../components/MealPickerDialog';
 import { CookedDialog } from '../components/CookedDialog';
 import { MoveMealDialog } from '../components/MoveMealDialog';
 import { useAppData } from '../hooks/useAppData';
-import { MealPosition, SlotPosition, summarizeWeek, useWeekPlan } from '../hooks/useWeekPlan';
+import {
+  MealPosition,
+  SlotPosition,
+  describeProteinCount,
+  summarizeWeek,
+  useWeekPlan,
+} from '../hooks/useWeekPlan';
 import { getMealTypeColor } from '../theme';
 
 const PageContainer = styled(Box)(({ theme }) => ({
@@ -331,7 +336,11 @@ export const WeeklyPlanner = () => {
     filledSlots,
     weekProtein,
     plannedMeals,
+    mealCount,
+    proteinMealCount,
   } = useWeekPlan(openWeekId);
+  // Which meals the protein total covers, since many recipes have no per-serving number yet.
+  const proteinCounted = describeProteinCount({ mealCount, proteinMealCount });
   // The meal being dragged on the desktop grid, and the slot it's over.
   const [dragSource, setDragSource] = useState<(MealPosition & { mealNumber: number }) | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -694,7 +703,11 @@ export const WeeklyPlanner = () => {
                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                           <Chip
                             icon={<FitnessCenterIcon />}
-                            label={`${summary.weekProtein}g protein`}
+                            label={
+                              summary.mealCount > 0
+                                ? `${summary.weekProtein}g protein · ${describeProteinCount(summary)}`
+                                : `${summary.weekProtein}g protein`
+                            }
                             size="small"
                             color="primary"
                             variant="outlined"
@@ -792,7 +805,8 @@ export const WeeklyPlanner = () => {
         </Box>
         <Chip
           icon={<FitnessCenterIcon />}
-          label={`${weekProtein}g`}
+          label={mealCount > 0 ? `${weekProtein}g · ${proteinMealCount}/${mealCount}` : `${weekProtein}g`}
+          aria-label={`${weekProtein}g protein, from ${proteinCounted}`}
           color="primary"
           size="small"
           sx={{ fontWeight: 700 }}
@@ -834,13 +848,21 @@ export const WeeklyPlanner = () => {
             </Tooltip>
           )}
         </Box>
-        <Tooltip title="Your protein for the week: each meal once per slot, from per-serving numbers only" arrow>
-          <Badge badgeContent="Weekly" color="secondary" sx={{ '& .MuiBadge-badge': { top: -5, right: -10 } }}>
-            <ProteinBadge>
-              <FitnessCenterIcon />
-              <span>{weekProtein}g Protein</span>
-            </ProteinBadge>
-          </Badge>
+        <Tooltip
+          title="Your protein for the week: each meal once per slot. Only meals with a per-serving protein number count."
+          arrow
+        >
+          <ProteinBadge>
+            <FitnessCenterIcon />
+            <Box>
+              <Box>{weekProtein}g protein this week</Box>
+              {mealCount > 0 && (
+                <Box component="span" sx={{ display: 'block', fontSize: '0.75rem', fontWeight: 500, opacity: 0.85 }}>
+                  From {proteinCounted} with protein numbers
+                </Box>
+              )}
+            </Box>
+          </ProteinBadge>
         </Tooltip>
       </Header>
 

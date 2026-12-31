@@ -22,7 +22,18 @@ export interface WeekSummary {
   filledSlots: number;
   /** Your protein: per-serving numbers only, each meal counted once per slot whatever its people count. */
   weekProtein: number;
+  /** Meals in the week, counting a meal again for each slot it's in. */
+  mealCount: number;
+  /** How many of those have a per-serving protein number, so they count toward weekProtein. */
+  proteinMealCount: number;
 }
+
+/** "1 of 4 meals" style note for the protein total. */
+export const describeProteinCount = ({
+  mealCount,
+  proteinMealCount,
+}: Pick<WeekSummary, 'mealCount' | 'proteinMealCount'>): string =>
+  `${proteinMealCount} of ${mealCount} ${mealCount === 1 ? 'meal' : 'meals'}`;
 
 const toPlanned = (meals: SlotMeal[] | undefined, getMeal: MealLookup): PlannedSlotMeal[] =>
   (meals ?? []).flatMap(({ mealNumber, people }) => {
@@ -35,6 +46,8 @@ export const summarizeWeek = (week: SavedWeek | undefined, getMeal: MealLookup):
   const portionsByMeal = new Map<number, PlannedMeal>();
   let filledSlots = 0;
   let protein = 0;
+  let mealCount = 0;
+  let proteinMealCount = 0;
 
   DAYS.forEach((day) => {
     PLANNER_SLOTS.forEach((slot) => {
@@ -44,7 +57,11 @@ export const summarizeWeek = (week: SavedWeek | undefined, getMeal: MealLookup):
         const planned = portionsByMeal.get(meal.number) ?? { meal, portions: 0 };
         planned.portions += people;
         portionsByMeal.set(meal.number, planned);
-        if (meal.nutrition?.basis === 'per serving') protein += meal.nutrition.protein ?? 0;
+        mealCount += 1;
+        if (meal.nutrition?.basis === 'per serving' && meal.nutrition.protein !== undefined) {
+          protein += meal.nutrition.protein;
+          proteinMealCount += 1;
+        }
       });
     });
   });
@@ -53,6 +70,8 @@ export const summarizeWeek = (week: SavedWeek | undefined, getMeal: MealLookup):
     plannedMeals: Array.from(portionsByMeal.values()).sort((a, b) => a.meal.number - b.meal.number),
     filledSlots,
     weekProtein: Math.round(protein * 10) / 10,
+    mealCount,
+    proteinMealCount,
   };
 };
 
