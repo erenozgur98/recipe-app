@@ -315,7 +315,8 @@ export const GroceryList = () => {
     remainingCount,
     plannedMealCount,
   } = useGroceryList(view, currentWeekId, storeFilter);
-  // "Already have" starts folded away.
+  // Restock starts open, since those are things to buy. "Already have" starts folded away.
+  const [restockOpen, setRestockOpen] = useState(true);
   const [haveOpen, setHaveOpen] = useState(false);
   const nothingToShow =
     groupedItems.length === 0 && restockItems.length === 0 && maybeItems.length === 0 && haveItems.length === 0;
@@ -754,6 +755,8 @@ export const GroceryList = () => {
           title="Restock"
           note="Marked out in your pantry"
           count={restockItems.filter((item) => !item.checked).length}
+          open={restockOpen}
+          onToggle={() => setRestockOpen((prev) => !prev)}
         >
           {restockItems.map(renderItem)}
         </PantrySection>
