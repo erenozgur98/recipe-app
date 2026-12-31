@@ -40,6 +40,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import KitchenIcon from '@mui/icons-material/Kitchen';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { useNavigate } from 'react-router-dom';
@@ -248,8 +249,10 @@ export const GroceryList = () => {
     ownItems,
     deleteGroceryItem,
     setPantryStatus,
+    setWeekItem,
   } = useAppData();
-  const currentWeekName = weeks.find((week) => week.id === currentWeekId)?.name ?? 'this week';
+  const currentWeek = weeks.find((week) => week.id === currentWeekId);
+  const currentWeekName = currentWeek?.name ?? 'this week';
 
   const [storedStore, setStoredStore] = useState<StoreFilter>(
     () => localStorage.getItem(CURRENT_STORE_KEY) ?? ALL_STORES
@@ -326,8 +329,16 @@ export const GroceryList = () => {
     () => new Set(GROCERY_CATEGORIES)
   );
 
-  const allExpanded = groupedItems.every((g) => expandedCategories.has(g.category));
-  const noneExpanded = groupedItems.every((g) => !expandedCategories.has(g.category));
+  // Everything on screen that folds: the headings (when shown) and the pantry sections.
+  const foldOpenStates = [
+    ...(showCategories ? groupedItems.map((g) => expandedCategories.has(g.category)) : []),
+    ...(restockItems.length > 0 ? [restockOpen] : []),
+    ...(maybeItems.length > 0 ? [maybeOpen] : []),
+    ...(haveItems.length > 0 ? [haveOpen] : []),
+  ];
+  const hasFoldable = foldOpenStates.length > 0;
+  const allExpanded = foldOpenStates.every(Boolean);
+  const noneExpanded = foldOpenStates.every((open) => !open);
 
   const toggleCategory = (category: string) => {
     setExpandedCategories((prev) => {
@@ -343,6 +354,9 @@ export const GroceryList = () => {
 
   const expandAll = () => {
     setExpandedCategories((prev) => new Set([...Array.from(prev), ...groupedItems.map((g) => g.category)]));
+    setRestockOpen(true);
+    setMaybeOpen(true);
+    setHaveOpen(true);
   };
 
   const collapseAll = () => {
@@ -351,12 +365,15 @@ export const GroceryList = () => {
       groupedItems.forEach((g) => next.delete(g.category));
       return next;
     });
+    setRestockOpen(false);
+    setMaybeOpen(false);
+    setHaveOpen(false);
   };
 
   const progress = totalItems > 0 ? Math.round((checkedCount / totalItems) * 100) : 0;
 
   const renderItem = (item: GroceryItem, index: number) => {
-    const usesText = item.uses.length > 0 ? item.uses.map(formatUse).join(' · ') : '';
+    const usesText = [...(item.addedToWeek ? ['Added by you'] : []), ...item.uses.map(formatUse)].join(' · ');
     // Only in the all-stores view. In a single store's view every item is at that store.
     const storesText = storeFilter === ALL_STORES ? storeNames(item.storeIds) : '';
     // In the "Already have" section every item is in the pantry, so it doesn't need saying.
@@ -441,6 +458,7 @@ export const GroceryList = () => {
   };
 
   const menuItemIsOwn = storeMenu ? ownItems.some((item) => item.name === storeMenu.item) : false;
+  const menuItemOnWeek = storeMenu !== null && view === 'week' && !!currentWeek?.items.includes(storeMenu.item);
 
   return (
     <PageContainer>
@@ -632,8 +650,7 @@ export const GroceryList = () => {
               else if (newValue === 'collapsed') collapseAll();
             }}
             size="small"
-            disabled={groupedItems.length === 0}
-            sx={{ display: showCategories ? 'inline-flex' : 'none' }}
+            sx={{ display: hasFoldable ? 'inline-flex' : 'none' }}
           >
             <ToggleButton value="collapsed" aria-label="collapse all">
               <UnfoldLessIcon sx={{ mr: { xs: 0, sm: 0.5 } }} />
@@ -820,7 +837,19 @@ export const GroceryList = () => {
           <AddIcon fontSize="small" sx={{ mr: 1 }} />
           New store
         </MenuItem>
-        {menuItemIsOwn && <Divider />}
+        {(menuItemOnWeek || menuItemIsOwn) && <Divider />}
+        {menuItemOnWeek && (
+          <MenuItem
+            dense
+            onClick={() => {
+              if (storeMenu && currentWeek) setWeekItem(currentWeek.id, storeMenu.item, false);
+              setStoreMenu(null);
+            }}
+          >
+            <RemoveCircleOutlineIcon fontSize="small" sx={{ mr: 1 }} />
+            Remove from {currentWeekName}
+          </MenuItem>
+        )}
         {menuItemIsOwn && (
           <MenuItem
             dense
@@ -868,7 +897,13 @@ export const GroceryList = () => {
       </Dialog>
 
       <StoresDialog open={storesDialogOpen} onClose={() => setStoresDialogOpen(false)} />
-      <AddGroceryItemDialog open={addItemOpen} onClose={() => setAddItemOpen(false)} store={currentStore} />
+      <AddGroceryItemDialog
+        open={addItemOpen}
+        onClose={() => setAddItemOpen(false)}
+        store={currentStore}
+        week={currentWeek}
+        addToWeekByDefault={view === 'week'}
+      />
       <StoreOrderDialog open={orderOpen} onClose={() => setOrderOpen(false)} store={currentStore} />
     </PageContainer>
   );

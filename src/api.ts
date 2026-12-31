@@ -79,6 +79,11 @@ export const api = {
 
   clearChecked: (weekId: string) => request<unknown>('DELETE', `${weekPath(weekId)}/grocery`),
 
+  addWeekItem: (weekId: string, item: string) => request<unknown>('PUT', `${weekPath(weekId)}/items/${segment(item)}`),
+
+  removeWeekItem: (weekId: string, item: string) =>
+    request<unknown>('DELETE', `${weekPath(weekId)}/items/${segment(item)}`),
+
   createRecipe: (recipe: UserRecipeInput) => request<{ number: number }>('POST', '/recipes', { recipe }),
 
   updateRecipe: (number: number, recipe: UserRecipeInput) =>

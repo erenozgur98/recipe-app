@@ -32,6 +32,8 @@ export interface GroceryItem {
   storeIds: string[];
   /** Added to the list by the person (not built in or from a recipe), so it can be deleted. */
   isOwn: boolean;
+  /** Put on this week's list by hand (Planned meals view only). */
+  addedToWeek: boolean;
   /** Pantry status, or undefined if it isn't tracked yet. */
   pantryStatus?: PantryStatus;
   section: GrocerySection;
@@ -39,7 +41,7 @@ export interface GroceryItem {
 
 /**
  * Where an item goes in the Planned meals view:
- * main: the meals need it and you don't have it (or you checked it off this week)
+ * main: you added it to this week by hand, or the meals need it and you don't have it (or you checked it off)
  * restock: no meal needs it, but you marked it out in the pantry (or checked it off this week)
  * maybe: you're running low on it
  * have: the meals need it and you already have it
@@ -49,11 +51,12 @@ export type GrocerySection = 'main' | 'restock' | 'maybe' | 'have';
 
 const getSection = (
   view: GroceryView,
+  addedToWeek: boolean,
   needed: boolean,
   checked: boolean,
   entry: PantryEntry | undefined
 ): GrocerySection | null => {
-  if (view === 'all') return 'main';
+  if (view === 'all' || addedToWeek) return 'main';
   const status = entry?.status;
   if (needed) {
     if (checked) return 'main';
@@ -151,6 +154,7 @@ export const useGroceryList = (view: GroceryView, weekId: string | null, storeFi
   const { setItemChecked, checkItems, clearAllChecked, customGroceryItems, stores, ownItems, pantry } = useAppData();
 
   const checkedItems = useMemo(() => new Set(week?.checked ?? []), [week]);
+  const weekItems = useMemo(() => new Set(view === 'week' ? week?.items ?? [] : []), [view, week]);
   const ownNames = useMemo(() => new Set(ownItems.map((item) => item.name)), [ownItems]);
   // A picked store's own order, if it has one.
   const storeOrder = useMemo(
@@ -188,7 +192,8 @@ export const useGroceryList = (view: GroceryView, weekId: string | null, storeFi
         getUsualOrder(customGroceryItems).flatMap(({ name, category }) => {
           const checked = checkedItems.has(name);
           const entry = pantry.get(name);
-          const section = getSection(view, weekUses.has(name), checked, entry);
+          const addedToWeek = weekItems.has(name);
+          const section = getSection(view, addedToWeek, weekUses.has(name), checked, entry);
           if (!section || !matchesStore(name)) return [];
           return [
             {
@@ -199,6 +204,7 @@ export const useGroceryList = (view: GroceryView, weekId: string | null, storeFi
               uses: view === 'week' ? weekUses.get(name) ?? [] : [],
               storeIds: storesByItem.get(name) ?? [],
               isOwn: ownNames.has(name),
+              addedToWeek,
               pantryStatus: entry?.status,
               section,
             },
@@ -206,7 +212,7 @@ export const useGroceryList = (view: GroceryView, weekId: string | null, storeFi
         }),
         storeOrder
       ),
-    [checkedItems, customGroceryItems, matchesStore, ownNames, pantry, storeOrder, storesByItem, view, weekUses]
+    [checkedItems, customGroceryItems, matchesStore, ownNames, pantry, storeOrder, storesByItem, view, weekItems, weekUses]
   );
 
   const inSection = useCallback(

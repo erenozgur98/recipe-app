@@ -18,6 +18,8 @@ export interface SavedWeek {
   slots: WeekSlots;
   /** Grocery items checked off for this week. */
   checked: string[];
+  /** Grocery items put on this week's list by hand, on top of what the meals need. */
+  items: string[];
 }
 
 /** The old single-week format, one meal per slot. Only used to upload data saved in the browser. */
@@ -27,6 +29,8 @@ export const MAX_MEALS_PER_SLOT = 6;
 export const MAX_PEOPLE = 20;
 export const MAX_WEEK_NAME_LENGTH = 40;
 export const MAX_WEEKS = 52;
+/** Items one week's list can have added by hand. */
+export const MAX_WEEK_ITEMS = 200;
 
 export const slotKey = (day: Day, slot: PlannerSlot): SlotKey => `${day}-${slot}`;
 

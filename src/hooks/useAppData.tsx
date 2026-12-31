@@ -16,6 +16,7 @@ import {
 } from '../data/userRecipes';
 import {
   MAX_WEEKS,
+  MAX_WEEK_ITEMS,
   MAX_WEEK_NAME_LENGTH,
   SavedWeek,
   SlotMeal,
@@ -59,6 +60,8 @@ interface AppDataContextValue {
   setItemChecked: (weekId: string, item: string, checked: boolean) => void;
   checkItems: (weekId: string, items: string[]) => void;
   clearAllChecked: (weekId: string) => void;
+  /** Puts an item on one week's list by hand, or takes it off. */
+  setWeekItem: (weekId: string, item: string, onList: boolean) => void;
   /** Recipes this person made in the app. */
   recipes: UserRecipe[];
   /** Built-in recipes followed by this person's own. */
@@ -69,8 +72,15 @@ interface AppDataContextValue {
   customGroceryItems: Map<string, GroceryCategory>;
   /** Items this person added to the grocery list themselves. */
   ownItems: OwnGroceryItem[];
-  /** Adds an item to the list, and marks it for a store if one is given. Returns an error message if it can't be added. */
-  addGroceryItem: (name: string, category: GroceryCategory, storeId?: string) => { name: string } | { error: string };
+  /**
+   * Adds a new item to the list, marks it for a store if one is given, and puts it on a week's list if one is given.
+   * Without a week it's marked out in the pantry, so it shows under Restock. Returns an error message if it can't be added.
+   */
+  addGroceryItem: (
+    name: string,
+    category: GroceryCategory,
+    options?: { storeId?: string; weekId?: string }
+  ) => { name: string } | { error: string };
   deleteGroceryItem: (name: string) => void;
   /** Show the list under headings (or as one list) when this store is picked. */
   setStoreShowCategories: (storeId: string, show: boolean) => void;
@@ -125,6 +135,7 @@ const cleanState = (
       name: week.name,
       slots: cleanWeekSlots(week.slots, lookup),
       checked: cleanChecked(week.checked, customItems),
+      items: cleanChecked(week.items, customItems),
     })),
   };
 };
@@ -335,7 +346,8 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
       const id = crypto.randomUUID();
       const name = source ? copyName(source.name) : nextWeekName(current);
       const slots = source ? cleanWeekSlots(source.slots, makeMealLookup(recipesRef.current)) : {};
-      setWeeks([...current, { id, name, slots, checked: [] }]);
+      // A copy keeps the items added by hand, like the server does, but not the checkmarks.
+      setWeeks([...current, { id, name, slots, checked: [], items: source ? [...source.items] : [] }]);
       save(() => api.createWeek(id, name, source?.id));
       return id;
     },
@@ -439,6 +451,30 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
     (weekId: string) => {
       updateWeek(weekId, (week) => ({ ...week, checked: [] }));
       save(() => api.clearChecked(weekId));
+    },
+    [save, updateWeek]
+  );
+
+  // Taking an item off the week also drops its checkmark, so it doesn't stay behind under Restock.
+  // The pantry is left alone either way.
+  const setWeekItem = useCallback(
+    (weekId: string, item: string, onList: boolean) => {
+      const week = weeksRef.current.find((candidate) => candidate.id === weekId);
+      if (!week) return;
+      if (onList) {
+        if (week.items.includes(item) || week.items.length >= MAX_WEEK_ITEMS) return;
+        updateWeek(weekId, (current) => ({ ...current, items: [...current.items, item] }));
+        save(() => api.addWeekItem(weekId, item));
+        return;
+      }
+      const wasChecked = week.checked.includes(item);
+      updateWeek(weekId, (current) => ({
+        ...current,
+        items: current.items.filter((name) => name !== item),
+        checked: current.checked.filter((name) => name !== item),
+      }));
+      save(() => api.removeWeekItem(weekId, item));
+      if (wasChecked) save(() => api.uncheckItem(weekId, item));
     },
     [save, updateWeek]
   );
@@ -549,7 +585,11 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const addGroceryItem = useCallback(
-    (name: string, category: GroceryCategory, storeId?: string): { name: string } | { error: string } => {
+    (
+      name: string,
+      category: GroceryCategory,
+      { storeId, weekId }: { storeId?: string; weekId?: string } = {}
+    ): { name: string } | { error: string } => {
       const cleaned = cleanOwnItem({ name, category });
       if ('error' in cleaned) return cleaned;
       const { item } = cleaned;
@@ -567,11 +607,15 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
         updateStore(storeId, (store) => ({ ...store, items: [...store.items.filter((n) => n !== item.name), item.name] }));
         save(() => api.addStoreItem(storeId, item.name));
       }
-      // A new item is something you need, so it shows under Restock in the Planned meals view.
-      setPantryStatus([item.name], 'out');
+      // A new item is something you need: on the week's list if one is given, otherwise under Restock.
+      if (weekId && weeksRef.current.some((week) => week.id === weekId)) {
+        setWeekItem(weekId, item.name, true);
+      } else {
+        setPantryStatus([item.name], 'out');
+      }
       return { name: item.name };
     },
-    [save, setOwnItems, setPantryStatus, updateStore]
+    [save, setOwnItems, setPantryStatus, setWeekItem, updateStore]
   );
 
   const deleteGroceryItem = useCallback(
@@ -629,8 +673,10 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
       setItemChecked,
       checkItems,
       clearAllChecked,
+      setWeekItem,
     }),
     [
+      setWeekItem,
       pantry,
       setPantryStatus,
       setStaple,

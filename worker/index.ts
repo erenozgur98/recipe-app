@@ -4,6 +4,7 @@ import { AuthEnv, checkAccess } from './auth';
 import { DAYS, PLANNER_SLOTS } from '../src/data/meals';
 import {
   MAX_WEEKS,
+  MAX_WEEK_ITEMS,
   SavedWeek,
   cleanChecked,
   cleanPicks,
@@ -127,9 +128,17 @@ const parseOrder = (value: unknown): unknown => {
 const getState = async (env: Env, email: string): Promise<StateResponse> => {
   await ensureFirstWeek(env, email);
 
-  const [weekRows, slotRows, checkedRows, recipeRows, storeRows, storeItemRows, ownItemRows, pantryRows] = await env.DB.batch<
-    Record<string, unknown>
-  >([
+  const [
+    weekRows,
+    slotRows,
+    checkedRows,
+    recipeRows,
+    storeRows,
+    storeItemRows,
+    ownItemRows,
+    pantryRows,
+    weekItemRows,
+  ] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare('SELECT id, name FROM weeks WHERE email = ?1 ORDER BY position, created_at').bind(email),
     env.DB.prepare(
       'SELECT week_id, day, slot, meal_number, people FROM slot_meals WHERE email = ?1 ORDER BY position'
@@ -142,6 +151,7 @@ const getState = async (env: Env, email: string): Promise<StateResponse> => {
     env.DB.prepare('SELECT store_id, item FROM item_stores WHERE email = ?1 ORDER BY item').bind(email),
     ownItemsQuery(env, email),
     env.DB.prepare('SELECT item, status, staple FROM pantry WHERE email = ?1 ORDER BY item').bind(email),
+    env.DB.prepare('SELECT week_id, item FROM week_items WHERE email = ?1 ORDER BY created_at, item').bind(email),
   ]);
 
   const recipes = parseRecipeRows(recipeRows.results);
@@ -157,12 +167,18 @@ const getState = async (env: Env, email: string): Promise<StateResponse> => {
     rawSlots.set(String(row.week_id), weekSlots);
   });
 
-  const rawChecked = new Map<string, unknown[]>();
-  checkedRows.results.forEach((row) => {
-    const items = rawChecked.get(String(row.week_id)) ?? [];
-    items.push(row.item);
-    rawChecked.set(String(row.week_id), items);
-  });
+  // Week id → item names, for checkmarks and for items added to a week by hand.
+  const groupByWeek = (rows: Record<string, unknown>[]) => {
+    const byWeek = new Map<string, unknown[]>();
+    rows.forEach((row) => {
+      const items = byWeek.get(String(row.week_id)) ?? [];
+      items.push(row.item);
+      byWeek.set(String(row.week_id), items);
+    });
+    return byWeek;
+  };
+  const rawChecked = groupByWeek(checkedRows.results);
+  const rawWeekItems = groupByWeek(weekItemRows.results);
 
   // Meals or items that were later removed from the code are left out.
   const weeks = weekRows.results.map((row) => {
@@ -172,6 +188,7 @@ const getState = async (env: Env, email: string): Promise<StateResponse> => {
       name: String(row.name),
       slots: cleanWeekSlots(rawSlots.get(id), lookup),
       checked: cleanChecked(rawChecked.get(id), customItems),
+      items: cleanChecked(rawWeekItems.get(id), customItems),
     };
   });
 
@@ -392,15 +409,20 @@ const handleWeekCreate = async (request: Request, env: Env, email: string): Prom
     .bind(id, email, name)
     .run();
 
-  // Duplicate copies the meals, not the grocery checkmarks. Skipped if this was a retry of a week already made.
+  // Duplicate copies the meals and the items added by hand, not the grocery checkmarks.
+  // Skipped if this was a retry of a week already made.
   if (copyFrom !== undefined && created.meta.changes > 0) {
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO slot_meals (email, week_id, day, slot, position, meal_number, people)
-       SELECT email, ?3, day, slot, position, meal_number, people
-       FROM slot_meals WHERE email = ?1 AND week_id = ?2`
-    )
-      .bind(email, copyFrom, id)
-      .run();
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO slot_meals (email, week_id, day, slot, position, meal_number, people)
+         SELECT email, ?3, day, slot, position, meal_number, people
+         FROM slot_meals WHERE email = ?1 AND week_id = ?2`
+      ).bind(email, copyFrom, id),
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO week_items (email, week_id, item)
+         SELECT email, ?3, item FROM week_items WHERE email = ?1 AND week_id = ?2`
+      ).bind(email, copyFrom, id),
+    ]);
   }
 
   return ok();
@@ -541,6 +563,7 @@ const handleApi = async (request: Request, env: Env, email: string, parts: strin
       await env.DB.batch([
         env.DB.prepare('DELETE FROM slot_meals WHERE email = ?1 AND week_id = ?2').bind(email, weekId),
         env.DB.prepare('DELETE FROM week_checked WHERE email = ?1 AND week_id = ?2').bind(email, weekId),
+        env.DB.prepare('DELETE FROM week_items WHERE email = ?1 AND week_id = ?2').bind(email, weekId),
         env.DB.prepare('DELETE FROM weeks WHERE email = ?1 AND id = ?2').bind(email, weekId),
       ]);
       return ok();
@@ -591,6 +614,32 @@ const handleApi = async (request: Request, env: Env, email: string, parts: strin
 
     if (method === 'DELETE') {
       await env.DB.prepare('DELETE FROM week_checked WHERE email = ?1 AND week_id = ?2').bind(email, weekId).run();
+      return ok();
+    }
+  }
+
+  // PUT /api/weeks/:id/items/:item     puts an item on this week's list by hand
+  // DELETE /api/weeks/:id/items/:item  takes it off again
+  if (child === 'items' && rest.length === 1) {
+    const [item] = rest;
+    const extraItems = await loadExtraItems(env, email);
+    if (!isGroceryItemName(item, extraItems)) throw new HttpError(404, 'Unknown grocery item');
+
+    if (method === 'PUT') {
+      // Only adds while the week has room, all in one statement.
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO week_items (email, week_id, item)
+         SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM week_items WHERE email = ?1 AND week_id = ?2) < ?4`
+      )
+        .bind(email, weekId, item, MAX_WEEK_ITEMS)
+        .run();
+      return ok();
+    }
+
+    if (method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM week_items WHERE email = ?1 AND week_id = ?2 AND item = ?3')
+        .bind(email, weekId, item)
+        .run();
       return ok();
     }
   }
